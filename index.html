@@ -1099,6 +1099,334 @@ body.embed-preview .progress-top { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.15s !important; }
 }
+
+/* ===========================================
+   MOBILE-FRIENDLY RESPONSIVE MODE (<= 900px)
+   Desktop keeps exact 1920x1080 fixed stage;
+   Mobile switches to native single-column swipe/scroll slides.
+   =========================================== */
+@media screen and (max-width: 900px) {
+    html, body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--paper);
+        -webkit-text-size-adjust: 100%;
+    }
+    .deck-viewport {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        background: var(--paper);
+    }
+    .deck-stage {
+        position: relative;
+        width: 100% !important;
+        height: 100% !important;
+        transform: none !important;
+        overflow: hidden;
+    }
+    .slide {
+        position: absolute;
+        inset: 0;
+        width: 100% !important;
+        height: 100% !important;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        background-size: 32px 32px;
+    }
+    .wrap {
+        height: auto;
+        min-height: 100%;
+        padding: 16px 16px calc(92px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* Compact Mobile HUD */
+    .hud-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-bottom: 10px;
+        margin-bottom: 16px;
+        gap: 8px;
+    }
+    .hud-left { gap: 8px; }
+    .hud-left img { height: 22px; }
+    .hud-cam-code { display: none; }
+    .hud-center { display: none; }
+    .hud-spec-pill { display: none; }
+    .hud-frame-num { font-size: 11px; padding: 3px 8px; }
+
+    /* Mobile Typography */
+    .head-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+    .kicker { font-size: 11px; padding: 4px 9px; margin-bottom: 8px; }
+    .h1 { font-size: 36px; line-height: 1.16; }
+    .h2 { font-size: 26px; line-height: 1.24; }
+    .lead { font-size: 15px; line-height: 1.58; margin-top: 8px; }
+
+    /* Mobile Popup Toast (Full-width compact top banner, zero overflow) */
+    .ix-popup {
+        top: 10px;
+        left: 10px;
+        right: 10px;
+        width: auto;
+        max-width: calc(100vw - 20px);
+        transform: translateY(-140%);
+        padding: 10px 12px;
+        gap: 8px;
+        flex-wrap: nowrap;
+        box-sizing: border-box;
+    }
+    .ix-popup.show { transform: translateY(0); }
+    .ix-popup-badge { padding: 4px 7px; font-size: 10px; gap: 4px; white-space: nowrap; }
+    .ix-popup-badge svg { width: 12px; height: 12px; }
+    .ix-popup-body { min-width: 0; flex: 1; }
+    .ix-popup-title { font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
+    .ix-popup-sub { display: none; }
+    .ix-popup-close { padding: 6px 8px; font-size: 11px; white-space: nowrap; }
+
+    /* Prevent any flex/grid child from forcing horizontal scroll on 375-390px screens */
+    .wrap, .wrap * { max-width: 100%; }
+    .cover-grid, .cover-left, .cover-right, .why-grid, .dual-stage, .dual-pane,
+    .lab-grid, .lab-panel, .frame-workspace, .s5-split, .s5-pillar, .ui-grid,
+    .real-kiosk-shell, .case-whk-grid, .whk-right, .contact-sheet, .wf-stepper,
+    .cta-focused, .cta-card { min-width: 0; }
+
+    /* Mobile Segmented Controls */
+    .seg-ctrl {
+        width: 100%;
+        display: flex;
+        box-shadow: 3px 3px 0 var(--ink);
+    }
+    .seg-btn {
+        flex: 1;
+        justify-content: center;
+        padding: 10px 8px;
+        font-size: 13px;
+        min-height: 44px;
+        text-align: center;
+    }
+
+    /* Slide 01: Cover */
+    .cover-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        border-bottom: none;
+    }
+    .cover-left {
+        padding: 0;
+        border-right: none;
+        gap: 16px;
+    }
+    .cover-specs {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        padding-top: 14px;
+    }
+    .cs-ico { width: 34px; height: 34px; }
+    .cover-specs .cs-k { font-size: 11px; }
+    .cover-specs .cs-v { font-size: 15px; }
+    .cover-right { padding: 0; }
+    .vf-stage {
+        height: 410px;
+        flex: none;
+    }
+    .af-reticle { width: 96px; height: 96px; }
+    .ejected-print { width: 138px; right: 12px; bottom: 76px; padding: 6px 6px 16px; }
+    .shutter-dock {
+        left: 10px; right: 10px; bottom: 10px;
+        padding: 10px 12px; gap: 10px;
+    }
+    .shutter-info { font-size: 10px; }
+    .shutter-info strong { font-size: 12px; }
+    .btn-shutter { padding: 10px 12px; font-size: 13px; white-space: nowrap; min-height: 42px; }
+
+    /* Slide 02: Why PoPic */
+    .why-grid {
+        grid-template-columns: 1fr;
+        flex: none;
+    }
+    .why-col {
+        padding: 18px 16px;
+        border-right: none;
+        border-bottom: 1.5px solid var(--line);
+        gap: 10px;
+    }
+    .why-col:last-child { border-bottom: none; }
+    .why-num { font-size: 40px; }
+    .why-ico-box { width: 42px; height: 42px; }
+    .why-ico-box svg { width: 22px; height: 22px; }
+    .why-col h3 { font-size: 20px; margin: 8px 0 6px; }
+    .why-col p { font-size: 14px; }
+    .why-foot { display: none; }
+    .why-detail-bar {
+        margin-top: 14px;
+        padding: 14px 16px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+    .why-detail-bar .tag-k { font-size: 11px; }
+    .why-detail-bar .tag-v { font-size: 14px; line-height: 1.5; }
+
+    /* Slide 03: Dual Output */
+    .dual-stage,
+    .dual-stage.focus-a,
+    .dual-stage.focus-b {
+        grid-template-columns: 1fr;
+        flex: none;
+    }
+    .dual-stage.focus-a .pane-b,
+    .dual-stage.focus-b .pane-a {
+        display: none;
+    }
+    .dual-pane { padding: 20px 16px; }
+    .dual-pane.pane-a { border-right: none; border-bottom: 2px solid var(--line-strong); }
+    .dual-pane h3 { font-size: 24px; margin: 8px 0 12px; }
+    .dual-infographic { padding: 10px; }
+    .dual-infographic svg { height: auto; }
+    .spec-tbl tr { display: block; padding: 10px 0; }
+    .spec-tbl td { display: block; width: 100% !important; padding: 2px 0; }
+    .spec-tbl td:first-child { font-size: 15px; margin-bottom: 2px; }
+    .spec-tbl td:last-child { font-size: 14px; }
+    .pane-tags { gap: 6px; padding-top: 12px; }
+    .pane-tags span { font-size: 11px; padding: 4px 8px; }
+
+    /* Slide 04: Interactive Sample Lab */
+    .lab-grid { grid-template-columns: 1fr; gap: 18px; flex: none; }
+    .lab-panel { padding: 16px; }
+    .lab-top { flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 14px; padding-bottom: 10px; }
+    .lab-top h3 { font-size: 19px; }
+    .frame-workspace { grid-template-columns: 1fr; gap: 14px; }
+    .frame-preview-box { padding: 14px; height: auto; }
+    .frame-stage-card { height: 290px; }
+    .thumb-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .thumb-btn { padding: 5px; }
+    .thumb-btn img { height: 74px; }
+    .thumb-btn span { font-size: 10px; }
+    .btn-toggle-sample { font-size: 13px; padding: 11px 12px; min-height: 44px; }
+
+    .pvc-stage { grid-template-columns: 1fr; gap: 22px; padding: 6px 0; }
+    .flip-scene { width: 226px; height: 352px; }
+    .btn-flip { font-size: 12px; padding: 9px 12px; min-height: 42px; }
+
+    /* Slide 05: Offline & Modular */
+    .s5-split { grid-template-columns: 1fr; gap: 18px; flex: none; }
+    .s5-pillar { padding: 20px 16px; }
+    .s5-hero-stat { font-size: 38px; margin-bottom: 8px; }
+    .s5-oneliner { font-size: 15px; padding-bottom: 14px; }
+    .s5-arch-svg { height: auto; margin-top: 12px; }
+    .s5-sim-box { padding: 14px; gap: 12px; margin-top: 12px; }
+    .s5-sim-head { flex-direction: column; align-items: stretch; gap: 10px; }
+    .s5-wifi-badge { font-size: 13px; }
+    .btn-s5-toggle { width: 100%; justify-content: center; min-height: 44px; font-size: 14px; }
+    .s5-lights { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .s5-light { padding: 10px 6px; }
+    .s5-light strong { font-size: 13px; }
+    .s5-light span { font-size: 10px; }
+    .s5-caption { font-size: 13px; }
+    .s5-mod-flow-svg { height: auto; margin-top: 12px; }
+    .s5-mod-item { padding: 14px; grid-template-columns: 44px 1fr; gap: 12px; }
+    .s5-mod-ico { width: 42px; height: 42px; }
+    .s5-mod-ico svg { width: 20px; height: 20px; }
+    .s5-mod-item h4 { font-size: 16px; }
+    .s5-mod-item p { font-size: 13px; }
+
+    /* Slide 06: Real PoPic UI */
+    .ui-grid { grid-template-columns: 1fr; gap: 16px; flex: none; }
+    .real-kiosk-shell { order: -1; padding: 14px; gap: 12px; }
+    .kiosk-topbar { flex-direction: column; align-items: flex-start; gap: 4px; font-size: 11px; }
+    .kiosk-tap-cta { display: none; }
+    .ui-step-bar { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .ui-step-btn { padding: 9px 4px; font-size: 12px; min-height: 40px; }
+    .ui-pt { padding: 14px 16px; grid-template-columns: 44px 1fr; gap: 12px; }
+    .ui-pt-ico { width: 40px; height: 40px; }
+    .ui-pt-ico svg { width: 20px; height: 20px; }
+    .ui-pt h4 { font-size: 16px; }
+    .ui-pt p { font-size: 13px; }
+    .ui-note-box { padding: 14px 16px; font-size: 13px; }
+
+    /* Slide 07: W Hong Kong */
+    .case-whk-grid { grid-template-columns: 1fr; gap: 16px; flex: none; }
+    .whk-booth-box { height: 340px; }
+    .whk-prints { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .whk-print-card { padding: 8px; }
+    .whk-print-card img { max-height: 240px; }
+    .whk-notes { grid-template-columns: 1fr; }
+    .whk-notes div { border-right: none; border-bottom: 1px solid var(--line); padding: 14px 16px; }
+    .whk-notes div:last-child { border-bottom: none; }
+    .whk-notes strong { font-size: 16px; }
+    .whk-notes span { font-size: 13px; }
+
+    /* Slide 08: Capital Works */
+    .contact-sheet { grid-template-columns: 1fr; flex: none; }
+    .cs-frame { padding: 14px; border-right: none; border-bottom: 2px solid var(--line-strong); }
+    .cs-frame:last-child { border-bottom: none; }
+    .cs-frame img { max-height: 360px; }
+    .cs-foot { font-size: 11px; }
+
+    /* Slide 09: Workflow */
+    .wf-rail-infographic { padding: 10px 12px; gap: 6px; overflow-x: auto; }
+    .wf-rail-line { left: 20px; right: 20px; }
+    .wf-rail-node { padding: 5px 8px; font-size: 10px; white-space: nowrap; }
+    .wf-track-cards { grid-template-columns: 1fr; flex: none; }
+    .wf-step-btn {
+        padding: 18px 16px;
+        border-right: none;
+        border-bottom: 1.5px solid var(--line);
+    }
+    .wf-step-btn:last-child { border-bottom: none; }
+    .wf-step-btn .sn { font-size: 38px; }
+    .wf-step-ico { width: 42px; height: 42px; }
+    .wf-step-ico svg { width: 20px; height: 20px; }
+    .wf-step-btn h3 { font-size: 20px; margin: 10px 0 6px; }
+    .wf-step-btn p { font-size: 14px; }
+    .wf-step-btn .st { display: none; }
+    .wf-detail-box {
+        grid-template-columns: 1fr;
+        gap: 14px;
+        padding: 16px;
+    }
+    .wf-detail-box .d-v { font-size: 14px; }
+
+    /* Slide 10: Closing CTA */
+    .cta-focused { grid-template-columns: 1fr; gap: 22px; align-items: start; }
+    .cta-card { padding: 24px 20px; }
+    .cta-card-name { font-size: 38px; margin-bottom: 18px; }
+    .cta-info-row { flex-wrap: wrap; gap: 8px; padding: 14px 0; }
+    .cta-info-row .ci-v { font-size: 17px; text-align: left; width: 100%; order: 3; }
+    .cta-main-btns { grid-template-columns: 1fr; gap: 10px; margin-top: 20px; }
+    .cta-btn { padding: 15px 16px; font-size: 15px; min-height: 48px; }
+    .cta-footnote { font-size: 13px; margin-top: 14px; }
+
+    /* Mobile Bottom Thumb Navigation Dock */
+    .deck-controls {
+        left: 10px;
+        right: 10px;
+        width: auto;
+        max-width: calc(100vw - 20px);
+        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+        justify-content: space-between;
+        padding: 6px 10px;
+        gap: 4px;
+        opacity: 1 !important;
+    }
+    .deck-controls.idle { opacity: 1 !important; }
+    .deck-controls button { width: 36px; height: 36px; font-size: 15px; flex-shrink: 0; }
+    .deck-controls .page-counter { min-width: 48px; font-size: 12px; }
+    .deck-controls .pill-btn { padding: 0 9px; height: 32px; font-size: 11px; white-space: nowrap; }
+    .deck-controls .sep { margin: 0 2px; }
+    #btnFullscreen, #btnPrint { display: none; }
+    .overview-overlay { padding: 20px 16px; }
+    .overview-grid { grid-template-columns: 1fr; gap: 10px; }
+}
 </style>
 </head>
 <body>
@@ -2004,6 +2332,10 @@ class PoPicDeck {
 
     setupStageScale() {
         const scale = () => {
+            if (window.innerWidth <= 900) {
+                this.stage.style.transform = 'none';
+                return;
+            }
             const f = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
             const x = (window.innerWidth - 1920 * f) / 2;
             const y = (window.innerHeight - 1080 * f) / 2;
@@ -2087,6 +2419,7 @@ class PoPicDeck {
         });
 
         window.addEventListener('wheel', (e) => {
+            if (window.innerWidth <= 900) return;
             if (this.overview.classList.contains('open') || this.lightbox.classList.contains('open') || this.wheelLock) return;
             if (Math.abs(e.deltaY) < 30 && Math.abs(e.deltaX) < 30) return;
             this.wheelLock = true;
@@ -2096,12 +2429,19 @@ class PoPicDeck {
             setTimeout(() => { this.wheelLock = false; }, 440);
         }, { passive: true });
 
-        let sx = 0;
-        window.addEventListener('touchstart', (e) => { sx = e.changedTouches[0].screenX; }, { passive: true });
+        let sx = 0, sy = 0;
+        window.addEventListener('touchstart', (e) => {
+            sx = e.changedTouches[0].screenX;
+            sy = e.changedTouches[0].screenY;
+        }, { passive: true });
         window.addEventListener('touchend', (e) => {
             if (this.overview.classList.contains('open') || this.lightbox.classList.contains('open')) return;
             const dx = e.changedTouches[0].screenX - sx;
-            if (Math.abs(dx) > 55) { if (dx < 0) this.showSlide(this.currentSlide + 1); else this.showSlide(this.currentSlide - 1); }
+            const dy = e.changedTouches[0].screenY - sy;
+            if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+                if (dx < 0) this.showSlide(this.currentSlide + 1);
+                else this.showSlide(this.currentSlide - 1);
+            }
         }, { passive: true });
     }
 
@@ -2121,6 +2461,7 @@ class PoPicDeck {
             const on = i === this.currentSlide;
             s.classList.toggle('active', on);
             s.classList.toggle('visible', on);
+            if (on) s.scrollTop = 0;
         });
         this.counter.textContent = `${String(this.currentSlide + 1).padStart(2,'0')} / ${String(this.slides.length).padStart(2,'0')}`;
         this.progress.style.width = `${((this.currentSlide + 1) / this.slides.length) * 100}%`;
