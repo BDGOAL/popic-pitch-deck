@@ -1,0 +1,2384 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PoPic · 品牌活動專屬自拍機租賃方案</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   =========================================== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #0B0C0E);
+}
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #0B0C0E);
+}
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--paper, #FAFAF8);
+}
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--paper);
+    transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+img, video, canvas, svg { max-width: 100%; max-height: 100%; }
+
+/* ===========================================
+   POPIC SWISS CAMERA DESIGN TOKENS
+   =========================================== */
+:root {
+    --stage-bg: #0B0C0E;
+    --paper: #FAFAF8;
+    --surface: #FFFFFF;
+    --surface-muted: #F1F0EB;
+    --ink: #0B0C0E;
+    --ink-sub: #4E5157;
+    --ink-muted: #7B7E85;
+    --line: rgba(11, 12, 14, 0.14);
+    --line-strong: #0B0C0E;
+    --red: #EF3B2D;
+    --red-hover: #D82E20;
+    --red-soft: rgba(239, 59, 45, 0.10);
+    --green: #16A34A;
+    --font-display: 'Space Grotesk', 'Noto Sans TC', sans-serif;
+    --font-sans: 'Noto Sans TC', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+button, [role="button"] { font-family: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+
+.slide {
+    font-family: var(--font-sans);
+    color: var(--ink);
+    background-color: var(--paper);
+    background-image:
+        linear-gradient(to right, rgba(11,12,14,0.032) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(11,12,14,0.032) 1px, transparent 1px);
+    background-size: 64px 64px;
+}
+.slide.theme-ink {
+    background-color: var(--ink);
+    color: var(--paper);
+    background-image:
+        linear-gradient(to right, rgba(255,255,255,0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.045) 1px, transparent 1px);
+    background-size: 64px 64px;
+}
+.slide.theme-red {
+    background-color: var(--red);
+    color: #fff;
+    background-image:
+        linear-gradient(to right, rgba(255,255,255,0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.08) 1px, transparent 1px);
+    background-size: 64px 64px;
+}
+
+/* ===========================================
+   CAMERA HUD HEADER
+   =========================================== */
+.wrap {
+    width: 100%;
+    height: 100%;
+    padding: 42px 72px 76px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+.hud-bar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    padding-bottom: 16px;
+    border-bottom: 2px solid var(--line-strong);
+    margin-bottom: 28px;
+    flex-shrink: 0;
+}
+.theme-ink .hud-bar { border-bottom-color: rgba(255,255,255,0.22); }
+.theme-red .hud-bar { border-bottom-color: rgba(255,255,255,0.35); }
+.hud-left { display: flex; align-items: center; gap: 18px; }
+.hud-left img { height: 28px; width: auto; display: block; }
+.hud-cam-code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    padding: 4px 10px;
+    border: 1px solid var(--line);
+    color: var(--ink-sub);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+.theme-ink .hud-cam-code { border-color: rgba(255,255,255,0.22); color: rgba(255,255,255,0.72); }
+.theme-red .hud-cam-code { border-color: rgba(255,255,255,0.4); color: #fff; }
+.rec-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--red);
+    display: inline-block;
+    animation: recPulse 2s infinite ease-in-out;
+}
+.theme-red .rec-dot { background: #fff; }
+@keyframes recPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.85); } }
+
+.hud-center {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-sub);
+}
+.theme-ink .hud-center { color: rgba(255,255,255,0.68); }
+.theme-red .hud-center { color: rgba(255,255,255,0.92); }
+
+.hud-right {
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+}
+.hud-spec-pill { opacity: 0.62; }
+.hud-frame-num { background: var(--ink); color: #fff; padding: 4px 10px; }
+.theme-ink .hud-frame-num { background: var(--red); color: #fff; }
+.theme-red .hud-frame-num { background: #0B0C0E; color: #fff; }
+
+.head-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 28px;
+    margin-bottom: 22px;
+    flex-shrink: 0;
+}
+.kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--red);
+    color: #fff;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    padding: 5px 12px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+}
+.theme-red .kicker { background: #0B0C0E; }
+.h1 { font-size: 82px; font-weight: 900; line-height: 1.08; letter-spacing: -0.025em; }
+.h2 { font-size: 50px; font-weight: 900; line-height: 1.14; letter-spacing: -0.02em; }
+.lead { font-size: 21px; line-height: 1.58; color: var(--ink-sub); margin-top: 10px; }
+.theme-ink .lead { color: rgba(250,250,248,0.74); }
+.theme-red .lead { color: rgba(255,255,255,0.92); }
+
+/* Reveal Motion */
+.reveal {
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 0.45s var(--ease), transform 0.45s var(--ease);
+}
+.slide.visible .reveal { opacity: 1; transform: translateY(0); }
+.d1 { transition-delay: 0.04s; }
+.d2 { transition-delay: 0.10s; }
+.d3 { transition-delay: 0.16s; }
+.d4 { transition-delay: 0.22s; }
+
+/* High-affordance Segmented Toggle with Tap Cue */
+.seg-ctrl {
+    display: inline-flex;
+    align-items: center;
+    border: 2px solid var(--line-strong);
+    background: var(--surface);
+    padding: 4px;
+    gap: 4px;
+    box-shadow: 4px 4px 0 var(--ink);
+}
+.seg-btn {
+    border: none;
+    background: transparent;
+    padding: 10px 20px;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink-sub);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.2s, color 0.2s;
+}
+.seg-btn.active { background: var(--ink); color: #fff; }
+.seg-btn:hover:not(.active) { background: var(--red-soft); color: var(--red); }
+.tap-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--red);
+    display: inline-block; flex-shrink: 0;
+    animation: tapBeat 1.8s infinite;
+}
+@keyframes tapBeat {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239,59,45,0.6); }
+    60% { box-shadow: 0 0 0 7px rgba(239,59,45,0); }
+}
+
+/* ===========================================
+   AUTO-POPUP INTERACTION GUIDE (EVERY SLIDE)
+   =========================================== */
+.ix-popup {
+    position: fixed;
+    top: 22px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-130%);
+    z-index: 1800;
+    max-width: 780px;
+    width: max-content;
+    background: #0B0C0E;
+    color: #fff;
+    border: 2px solid var(--red);
+    box-shadow: 0 20px 54px rgba(0,0,0,0.48), 0 0 0 4px rgba(239,59,45,0.18);
+    padding: 14px 18px 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-family: var(--font-sans);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.45s var(--ease), opacity 0.35s ease;
+}
+.ix-popup.show {
+    transform: translateX(-50%) translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+}
+.ix-popup-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--red);
+    color: #fff;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    padding: 6px 10px;
+    flex-shrink: 0;
+}
+.ix-popup-badge svg { width: 15px; height: 15px; }
+.ix-popup-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.ix-popup-title {
+    font-size: 15px;
+    font-weight: 800;
+    color: #fff;
+    line-height: 1.35;
+}
+.ix-popup-sub {
+    font-size: 12px;
+    color: rgba(255,255,255,0.68);
+}
+.ix-popup-close {
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.22);
+    color: #fff;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+    transition: background 0.2s;
+}
+.ix-popup-close:hover { background: var(--red); border-color: var(--red); }
+
+body.embed-preview .ix-popup,
+body.embed-preview .deck-controls,
+body.embed-preview .progress-top { display: none !important; }
+
+/* ===========================================
+   SLIDE 01: COVER + INTERACTIVE SHUTTER
+   =========================================== */
+.cover-grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1.12fr 0.88fr;
+    border-bottom: 2px solid var(--line-strong);
+}
+.cover-left {
+    padding-right: 48px;
+    padding-bottom: 24px;
+    border-right: 2px solid var(--line-strong);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 0;
+}
+.cover-specs {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    border-top: 2px solid var(--line-strong);
+    padding-top: 18px;
+    gap: 16px 26px;
+}
+.cs-item { display: flex; align-items: flex-start; gap: 12px; }
+.cs-ico {
+    width: 38px; height: 38px; border: 1.5px solid var(--line-strong);
+    background: var(--surface); display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; color: var(--red); margin-top: 2px;
+}
+.cs-ico svg { width: 20px; height: 20px; }
+.cover-specs .cs-k { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--red); letter-spacing: 0.12em; margin-bottom: 3px; }
+.cover-specs .cs-v { font-size: 18px; font-weight: 700; }
+
+.cover-right {
+    padding-left: 40px;
+    padding-bottom: 24px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    position: relative;
+}
+.vf-stage {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    border: 2px solid var(--line-strong);
+    overflow: hidden;
+    background: #111;
+}
+.vf-stage > img.booth-hero { width: 100%; height: 100%; object-fit: cover; display: block; }
+.af-reticle {
+    position: absolute; left: 50%; top: 46%; width: 140px; height: 140px;
+    transform: translate(-50%, -50%); pointer-events: none; transition: transform 0.25s ease;
+}
+.af-reticle::before {
+    content: ""; position: absolute; inset: 0; border: 1.5px solid rgba(255,255,255,0.75);
+    clip-path: polygon(
+        0 0, 26px 0, 26px 3px, 3px 3px, 3px 26px, 0 26px,
+        0 100%, 0 calc(100% - 26px), 3px calc(100% - 26px), 3px calc(100% - 3px), 26px calc(100% - 3px), 26px 100%,
+        100% 100%, calc(100% - 26px) 100%, calc(100% - 26px) calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) calc(100% - 26px), 100% calc(100% - 26px),
+        100% 0, 100% 26px, calc(100% - 3px) 26px, calc(100% - 3px) 3px, calc(100% - 26px) 3px, calc(100% - 26px) 0
+    );
+}
+.af-cross { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; transform: translate(-50%, -50%); }
+.af-cross::before, .af-cross::after { content: ""; position: absolute; background: var(--red); }
+.af-cross::before { left: 6px; top: 0; width: 2px; height: 14px; }
+.af-cross::after { top: 6px; left: 0; height: 2px; width: 14px; }
+
+.camera-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 5; }
+.camera-flash.bang { animation: flashBang 0.48s ease-out; }
+@keyframes flashBang { 0% { opacity: 0.95; } 100% { opacity: 0; } }
+
+.ejected-print {
+    position: absolute; right: 22px; bottom: 84px; width: 196px;
+    background: #fff; padding: 8px 8px 24px; border: 2px solid #0B0C0E;
+    box-shadow: 0 22px 44px rgba(0,0,0,0.48);
+    transform: translateY(120%) rotate(4deg); opacity: 0;
+    transition: transform 0.65s var(--ease), opacity 0.4s ease;
+    z-index: 4; cursor: pointer;
+}
+.ejected-print.out { transform: translateY(0) rotate(-3deg); opacity: 1; }
+.ejected-print img { width: 100%; height: auto; display: block; }
+.ejected-print .ep-tag { margin-top: 8px; font-family: var(--font-mono); font-size: 11px; color: var(--ink); display: flex; justify-content: space-between; }
+
+.shutter-dock {
+    position: absolute; left: 18px; right: 18px; bottom: 18px;
+    background: rgba(11, 12, 14, 0.9); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.2); padding: 12px 18px;
+    display: flex; justify-content: space-between; align-items: center; z-index: 6; color: #fff;
+}
+.shutter-info { font-family: var(--font-mono); font-size: 12px; color: rgba(255,255,255,0.75); }
+.shutter-info strong { display: block; font-size: 15px; color: #fff; font-family: var(--font-sans); margin-top: 2px; }
+.btn-shutter {
+    display: inline-flex; align-items: center; gap: 10px;
+    background: var(--red); color: #fff; border: none; padding: 10px 18px;
+    font-size: 15px; font-weight: 800; transition: background 0.2s, transform 0.15s;
+}
+.btn-shutter:hover { background: var(--red-hover); transform: scale(1.03); }
+.btn-shutter .s-ring { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; display: inline-block; position: relative; }
+.btn-shutter .s-ring::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: #fff; }
+
+/* ===========================================
+   SLIDE 02: WHY POPIC
+   =========================================== */
+.why-grid {
+    flex: 1; display: grid; grid-template-columns: repeat(4, 1fr);
+    border: 2px solid var(--line-strong); background: var(--surface); min-height: 0;
+}
+.why-col {
+    padding: 32px 28px; border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; justify-content: space-between;
+    transition: background 0.25s var(--ease), color 0.25s var(--ease);
+    text-align: left; background: var(--surface); color: var(--ink);
+    border-top: none; border-bottom: none; border-left: none;
+}
+.why-col:last-child { border-right: none; }
+.why-col:hover { background: var(--surface-muted); }
+.why-col.active { background: var(--ink); color: #fff; }
+.why-head-row { display: flex; justify-content: space-between; align-items: flex-start; }
+.why-ico-box {
+    width: 56px; height: 56px; border: 1.5px solid var(--line);
+    background: var(--surface-muted); color: var(--ink);
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.25s, border-color 0.25s, color 0.25s;
+}
+.why-ico-box svg { width: 28px; height: 28px; }
+.why-col.active .why-ico-box { background: rgba(239,59,45,0.16); border-color: var(--red); color: var(--red); }
+.why-num { font-family: var(--font-display); font-size: 68px; font-weight: 700; line-height: 0.95; color: var(--red); letter-spacing: -0.04em; }
+.why-col h3 { font-size: 27px; font-weight: 900; margin: 22px 0 12px; line-height: 1.25; }
+.why-col p { font-size: 19px; line-height: 1.6; color: var(--ink-sub); }
+.why-col.active p { color: rgba(255,255,255,0.78); }
+.why-pain-pill { display: inline-block; font-family: var(--font-mono); font-size: 12px; font-weight: 700; padding: 4px 10px; background: var(--red-soft); color: var(--red); margin-bottom: 10px; }
+.why-col.active .why-pain-pill { background: var(--red); color: #fff; }
+.why-foot { padding-top: 14px; border-top: 1px solid var(--line); font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.1em; display: flex; justify-content: space-between; opacity: 0.72; }
+.why-col.active .why-foot { border-top-color: rgba(255,255,255,0.22); }
+.why-detail-bar {
+    margin-top: 18px; border: 2px solid var(--line-strong); background: var(--ink); color: #fff;
+    padding: 18px 28px; display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-shrink: 0;
+}
+.why-detail-bar .tag-k { font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--red); letter-spacing: 0.12em; white-space: nowrap; }
+.why-detail-bar .tag-v { font-size: 19px; color: rgba(255,255,255,0.92); flex: 1; }
+
+/* ===========================================
+   SLIDE 03: DUAL OUTPUT SPEC (PHOTO + 閃卡)
+   =========================================== */
+.dual-stage {
+    flex: 1; display: grid; grid-template-columns: 1fr 1fr;
+    border: 2px solid var(--line-strong); min-height: 0;
+    transition: grid-template-columns 0.4s var(--ease);
+}
+.dual-stage.focus-a { grid-template-columns: 1.55fr 0.45fr; }
+.dual-stage.focus-b { grid-template-columns: 0.45fr 1.55fr; }
+.dual-pane {
+    padding: 38px 42px; display: flex; flex-direction: column; justify-content: space-between;
+    overflow: hidden; transition: opacity 0.3s ease; cursor: pointer;
+}
+.dual-pane.pane-a { background: #fff; border-right: 2px solid var(--line-strong); }
+.dual-pane.pane-b { background: var(--ink); color: #fff; }
+.dual-stage.focus-a .pane-b, .dual-stage.focus-b .pane-a { opacity: 0.46; }
+.pane-head { display: flex; justify-content: space-between; align-items: center; }
+.pane-code { font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--red); letter-spacing: 0.14em; }
+.dual-pane h3 { font-size: 34px; font-weight: 900; margin: 8px 0 14px; }
+.dual-infographic {
+    border: 1.5px solid var(--line);
+    background: var(--surface-muted);
+    padding: 14px 18px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.pane-b .dual-infographic {
+    border-color: rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.04);
+}
+.dual-infographic svg { width: 100%; height: 118px; display: block; }
+.spec-tbl { width: 100%; border-collapse: collapse; }
+.spec-tbl tr { border-top: 1px solid var(--line); }
+.pane-b .spec-tbl tr { border-top-color: rgba(255,255,255,0.16); }
+.spec-tbl td { padding: 13px 0; vertical-align: middle; }
+.spec-tbl td:first-child { width: 196px; font-size: 18px; font-weight: 800; padding-right: 14px; }
+.spec-k-wrap { display: inline-flex; align-items: center; gap: 10px; }
+.spec-k-wrap svg { width: 19px; height: 19px; color: var(--red); flex-shrink: 0; }
+.spec-tbl td:last-child { font-size: 18px; line-height: 1.5; color: var(--ink-sub); }
+.pane-b .spec-tbl td:last-child { color: rgba(255,255,255,0.78); }
+.pane-tags { display: flex; gap: 10px; flex-wrap: wrap; padding-top: 18px; border-top: 1px solid var(--line); }
+.pane-b .pane-tags { border-top-color: rgba(255,255,255,0.16); }
+.pane-tags span { font-family: var(--font-mono); font-size: 13px; padding: 6px 12px; border: 1px solid var(--line); color: var(--ink-sub); }
+.pane-b .pane-tags span { border-color: rgba(255,255,255,0.24); color: rgba(255,255,255,0.82); }
+
+/* ===========================================
+   SLIDE 04: LIVE FRAME SWITCHER & 3D FLIP 閃卡
+   =========================================== */
+.lab-grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; min-height: 0; }
+.lab-panel {
+    border: 2px solid var(--line-strong); background: #fff; padding: 26px 30px;
+    display: flex; flex-direction: column; justify-content: space-between; min-height: 0;
+}
+.lab-panel.dark-panel { background: var(--ink); color: #fff; }
+.lab-top { display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+.dark-panel .lab-top { border-bottom-color: rgba(255,255,255,0.16); }
+.lab-top h3 { font-size: 26px; font-weight: 900; }
+
+.frame-workspace { flex: 1; display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 24px; align-items: center; min-height: 0; }
+.frame-preview-box {
+    display: flex; justify-content: center; align-items: center;
+    background: var(--surface-muted); border: 1px solid var(--line); height: 100%; padding: 18px;
+}
+.frame-stage-card {
+    position: relative; height: 455px; aspect-ratio: 326 / 487;
+    box-shadow: 0 20px 44px rgba(11,12,14,0.22); overflow: hidden; background: #fff;
+}
+.frame-stage-card img.frame-base { width: 100%; height: 100%; object-fit: cover; display: block; }
+.frame-stage-card img.sample-overlay {
+    position: absolute; left: 6.2%; top: 5.8%; width: 87.6%; height: 80.2%;
+    object-fit: cover; object-position: center 22%; opacity: 0;
+    transition: opacity 0.3s ease; pointer-events: none;
+}
+.frame-stage-card.show-sample img.sample-overlay { opacity: 1; }
+
+.frame-picker { display: flex; flex-direction: column; justify-content: space-between; height: 100%; gap: 14px; }
+.thumb-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.thumb-btn {
+    border: 2px solid var(--line); background: var(--surface-muted); padding: 8px;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    transition: border-color 0.2s, transform 0.15s;
+}
+.thumb-btn img { height: 136px; width: auto; display: block; }
+.thumb-btn span { font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--ink-sub); }
+.thumb-btn.active { border-color: var(--red); background: var(--red-soft); }
+.thumb-btn.active span { color: var(--red); }
+.thumb-btn:hover { transform: translateY(-2px); }
+.btn-toggle-sample {
+    width: 100%; padding: 12px 16px; border: 2px solid var(--ink); background: var(--ink);
+    color: #fff; font-size: 15px; font-weight: 700; transition: background 0.2s;
+}
+.btn-toggle-sample:hover { background: var(--red); border-color: var(--red); }
+
+.pvc-stage { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: center; padding: 10px 8px; }
+.flip-col { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.flip-scene { width: 286px; height: 446px; perspective: 1200px; cursor: pointer; }
+.flip-card { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform 0.72s var(--ease); }
+.flip-card.flipped { transform: rotateY(180deg); }
+.flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 16px; overflow: hidden; box-shadow: 0 24px 50px rgba(0,0,0,0.55); }
+.flip-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.flip-face.back { transform: rotateY(180deg); }
+.flip-sheen { position: absolute; inset: 0; background: linear-gradient(125deg, rgba(255,255,255,0.24) 0%, transparent 45%, rgba(255,255,255,0.10) 100%); pointer-events: none; }
+.btn-flip {
+    display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px;
+    border: 1.5px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.08);
+    color: #fff; font-family: var(--font-mono); font-size: 13px; font-weight: 600;
+    transition: background 0.2s, border-color 0.2s;
+}
+.btn-flip:hover { background: var(--red); border-color: var(--red); }
+
+/* ===========================================
+   SLIDE 05 (REDESIGNED): CLEAN 2-PILLAR SELLING POINTS
+   =========================================== */
+.s5-split {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+    min-height: 0;
+}
+.s5-pillar {
+    border: 2px solid rgba(255,255,255,0.2);
+    background: #13151B;
+    padding: 32px 38px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+.s5-pillar.offline-pillar {
+    border-color: rgba(239, 59, 45, 0.55);
+}
+.s5-tag {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--red);
+    margin-bottom: 10px;
+    display: inline-block;
+}
+.s5-hero-stat {
+    font-family: var(--font-display);
+    font-size: 64px;
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -0.025em;
+    margin-bottom: 10px;
+}
+.s5-hero-stat.accent-red { color: var(--red); }
+.s5-oneliner {
+    font-size: 20px;
+    line-height: 1.52;
+    color: rgba(250,250,248,0.82);
+    padding-bottom: 18px;
+    border-bottom: 1px solid rgba(255,255,255,0.14);
+}
+.s5-arch-svg {
+    width: 100%;
+    height: 118px;
+    margin-top: 16px;
+    display: block;
+}
+.s5-sim-box {
+    margin-top: 14px;
+    background: rgba(255,255,255,0.04);
+    border: 1.5px solid rgba(255,255,255,0.15);
+    padding: 18px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.s5-mod-flow-svg {
+    width: 100%;
+    height: 76px;
+    margin-top: 16px;
+    display: block;
+}
+.s5-mod-list {
+    margin-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+    justify-content: center;
+}
+.s5-mod-item {
+    border: 1.5px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.03);
+    padding: 16px 20px;
+    display: grid;
+    grid-template-columns: 54px 1fr;
+    gap: 16px;
+    align-items: center;
+    text-align: left;
+    color: #fff;
+    transition: border-color 0.22s, background 0.22s;
+}
+.s5-mod-ico {
+    width: 50px; height: 50px; border: 1.5px solid rgba(255,255,255,0.22);
+    display: flex; align-items: center; justify-content: center; color: var(--red);
+    background: rgba(255,255,255,0.04);
+}
+.s5-mod-ico svg { width: 24px; height: 24px; }
+.s5-mod-item.active .s5-mod-ico { background: var(--red); border-color: var(--red); color: #fff; }
+.s5-sim-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+}
+.s5-wifi-badge {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+.s5-wifi-badge.is-down { color: #FF8A80; }
+.s5-wifi-badge.is-up { color: #4ADE80; }
+.btn-s5-toggle {
+    background: var(--red);
+    color: #fff;
+    border: none;
+    padding: 11px 20px;
+    font-size: 15px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.2s, transform 0.15s;
+}
+.btn-s5-toggle:hover { background: var(--red-hover); transform: translateY(-1px); }
+.btn-s5-toggle.is-online { background: rgba(255,255,255,0.14); }
+
+.s5-lights {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+.s5-light {
+    border: 1px solid rgba(74, 222, 128, 0.35);
+    background: rgba(22, 163, 74, 0.12);
+    padding: 14px 16px;
+    text-align: center;
+}
+.s5-light strong { display: block; font-size: 17px; color: #fff; margin-bottom: 4px; }
+.s5-light span { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: #4ADE80; letter-spacing: 0.08em; }
+.s5-caption { font-size: 16px; color: rgba(250,250,248,0.68); line-height: 1.5; }
+
+/* Clean 3-Row Modular List (hover/active rules) */
+.s5-mod-item:hover { border-color: rgba(255,255,255,0.38); background: rgba(255,255,255,0.06); }
+.s5-mod-item.active { border-color: var(--red); background: rgba(239, 59, 45, 0.14); }
+.s5-mod-item h4 { font-size: 21px; font-weight: 800; margin-bottom: 3px; }
+.s5-mod-item p { font-size: 16px; color: rgba(250,250,248,0.74); line-height: 1.45; }
+
+/* ===========================================
+   SLIDE 06 (REDESIGNED): REAL FACTORY POPIC UI SCREEN
+   =========================================== */
+.ui-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 0.78fr 1.22fr;
+    gap: 34px;
+    min-height: 0;
+}
+.ui-left {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 16px;
+}
+.ui-points {
+    flex: 1;
+    border: 2px solid var(--line-strong);
+    background: #fff;
+    display: grid;
+    grid-template-rows: repeat(3, 1fr);
+}
+.ui-pt {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: 58px 1fr;
+    gap: 14px;
+    align-items: center;
+}
+.ui-pt:last-child { border-bottom: none; }
+.ui-pt-ico {
+    width: 48px; height: 48px; border: 1.5px solid var(--line-strong);
+    background: var(--surface-muted); color: var(--red);
+    display: flex; align-items: center; justify-content: center;
+}
+.ui-pt-ico svg { width: 23px; height: 23px; }
+.ui-pt h4 { font-size: 21px; font-weight: 800; margin-bottom: 4px; }
+.ui-pt p { font-size: 16px; color: var(--ink-sub); line-height: 1.48; }
+.ui-note-box {
+    background: var(--ink);
+    color: #fff;
+    padding: 18px 22px;
+    font-size: 15px;
+    line-height: 1.55;
+    border-left: 5px solid var(--red);
+}
+.ui-note-box strong { color: var(--red); font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.1em; display: block; margin-bottom: 4px; }
+
+.real-kiosk-shell {
+    border: 2px solid var(--line-strong);
+    background: #14161B;
+    padding: 20px 22px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 0;
+}
+.kiosk-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: rgba(255,255,255,0.75);
+    font-family: var(--font-mono);
+    font-size: 12px;
+}
+.kiosk-screen-viewport {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #000;
+    border: 3px solid #2C303A;
+    overflow: hidden;
+    cursor: pointer;
+}
+.kiosk-screen-viewport img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    background: #fff;
+    transition: opacity 0.22s ease;
+}
+.kiosk-tap-cta {
+    position: absolute;
+    right: 16px;
+    bottom: 14px;
+    background: rgba(11, 12, 14, 0.88);
+    border: 1.5px solid var(--red);
+    color: #fff;
+    padding: 8px 14px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+}
+.ui-step-bar {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+}
+.ui-step-btn {
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.06);
+    color: rgba(255,255,255,0.75);
+    padding: 10px 6px;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+.ui-step-btn:hover { background: rgba(255,255,255,0.14); color: #fff; }
+.ui-step-btn.active {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+}
+
+/* ===========================================
+   SLIDE 07 & 08: CASE STUDIES WITH LIGHTBOX
+   =========================================== */
+.case-whk-grid { flex: 1; display: grid; grid-template-columns: 0.78fr 1.22fr; gap: 28px; min-height: 0; }
+.zoomable { position: relative; cursor: zoom-in; overflow: hidden; }
+.zoomable::after {
+    content: "點擊放大"; position: absolute; right: 12px; bottom: 12px;
+    background: rgba(11,12,14,0.88); color: #fff; font-family: var(--font-mono);
+    font-size: 12px; padding: 5px 10px; border: 1px solid rgba(255,255,255,0.2);
+    opacity: 0.85; transition: background 0.2s; pointer-events: none;
+}
+.zoomable:hover::after { background: var(--red); }
+.zoomable img { transition: transform 0.35s var(--ease); }
+.zoomable:hover img { transform: scale(1.03); }
+
+.whk-booth-box { border: 2px solid var(--line-strong); height: 100%; background: #111; }
+.whk-booth-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.whk-right { display: flex; flex-direction: column; justify-content: space-between; gap: 20px; min-height: 0; }
+.whk-prints { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; min-height: 0; }
+.whk-print-card { border: 2px solid var(--line-strong); background: #fff; padding: 14px; display: flex; justify-content: center; align-items: center; min-height: 0; }
+.whk-print-card img { height: 100%; width: auto; max-height: 440px; object-fit: contain; }
+.whk-notes { display: grid; grid-template-columns: repeat(3, 1fr); border: 2px solid var(--line-strong); background: #fff; flex-shrink: 0; }
+.whk-notes div { padding: 18px 20px; border-right: 1px solid var(--line); }
+.whk-notes div:last-child { border-right: none; }
+.whk-notes strong { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; color: var(--red); margin-bottom: 6px; }
+.whk-notes strong svg { width: 18px; height: 18px; flex-shrink: 0; }
+.whk-notes span { display: block; font-size: 15px; color: var(--ink-sub); line-height: 1.48; }
+
+.contact-sheet { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); border: 2px solid var(--line-strong); background: #fff; min-height: 0; }
+.cs-frame { padding: 22px; border-right: 2px solid var(--line-strong); display: flex; flex-direction: column; justify-content: space-between; align-items: center; min-height: 0; }
+.cs-frame:last-child { border-right: none; }
+.cs-frame .zoomable { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; min-height: 0; }
+.cs-frame img { max-height: 510px; width: auto; object-fit: contain; display: block; }
+.cs-foot { width: 100%; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 14px; font-family: var(--font-mono); font-size: 13px; display: flex; justify-content: space-between; color: var(--ink-sub); }
+
+/* ===========================================
+   SLIDE 09: INTERACTIVE 4-STEP WORKFLOW
+   =========================================== */
+.wf-stepper { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; min-height: 0; }
+.wf-rail-infographic {
+    border: 2px solid var(--line-strong);
+    background: #fff;
+    padding: 16px 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+    flex-shrink: 0;
+}
+.wf-rail-line {
+    position: absolute;
+    left: 68px; right: 68px; top: 50%;
+    height: 3px; background: var(--line);
+    transform: translateY(-50%);
+    z-index: 1;
+}
+.wf-rail-fill {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 0%;
+    background: var(--red);
+    transition: width 0.4s var(--ease);
+}
+.wf-rail-node {
+    position: relative; z-index: 2;
+    display: inline-flex; align-items: center; gap: 10px;
+    background: #fff; border: 2px solid var(--line-strong);
+    padding: 8px 16px; font-family: var(--font-mono); font-size: 13px; font-weight: 700;
+    color: var(--ink); transition: background 0.25s, color 0.25s, border-color 0.25s;
+}
+.wf-rail-node.done { border-color: var(--red); color: var(--red); }
+.wf-rail-node.current { background: var(--red); border-color: var(--red); color: #fff; }
+.wf-step-head { display: flex; justify-content: space-between; align-items: flex-start; }
+.wf-step-ico {
+    width: 52px; height: 52px; border: 1.5px solid var(--line);
+    background: var(--surface-muted); color: var(--ink);
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.25s, border-color 0.25s, color 0.25s;
+}
+.wf-step-ico svg { width: 26px; height: 26px; }
+.wf-step-btn.active .wf-step-ico { background: rgba(239,59,45,0.18); border-color: var(--red); color: var(--red); }
+.wf-track-cards { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); border: 2px solid var(--line-strong); background: #fff; }
+.wf-step-btn {
+    padding: 34px 28px; border: none; border-right: 2px solid var(--line-strong);
+    background: #fff; color: var(--ink); text-align: left;
+    display: flex; flex-direction: column; justify-content: space-between; position: relative;
+    transition: background 0.25s, color 0.25s;
+}
+.wf-step-btn:last-child { border-right: none; }
+.wf-step-btn::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 6px; background: transparent; transition: background 0.25s; }
+.wf-step-btn.active { background: var(--ink); color: #fff; }
+.wf-step-btn.active::before { background: var(--red); }
+.wf-step-btn .sn { font-family: var(--font-display); font-size: 66px; font-weight: 700; color: var(--red); line-height: 1; }
+.wf-step-btn h3 { font-size: 29px; font-weight: 900; margin: 18px 0 10px; }
+.wf-step-btn p { font-size: 18px; line-height: 1.58; color: var(--ink-sub); }
+.wf-step-btn.active p { color: rgba(255,255,255,0.78); }
+.wf-step-btn .st { font-family: var(--font-mono); font-size: 12px; opacity: 0.65; letter-spacing: 0.1em; }
+.wf-detail-box {
+    border: 2px solid var(--line-strong); background: var(--ink); color: #fff;
+    padding: 24px 32px; display: grid; grid-template-columns: 1fr 1fr auto; gap: 28px; align-items: center;
+}
+.wf-detail-box .d-k { font-family: var(--font-mono); font-size: 12px; color: var(--red); font-weight: 700; letter-spacing: 0.12em; margin-bottom: 6px; }
+.wf-detail-box .d-v { font-size: 18px; color: rgba(255,255,255,0.9); line-height: 1.48; }
+
+/* ===========================================
+   SLIDE 10 (REDESIGNED): FOCUSED CLOSING CTA
+   =========================================== */
+.cta-focused {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1.12fr 0.88fr;
+    gap: 64px;
+    align-items: center;
+}
+.cta-card {
+    background: #0B0C0E;
+    color: #fff;
+    padding: 50px 52px;
+    border: 2px solid rgba(255,255,255,0.22);
+    box-shadow: 0 32px 72px rgba(0,0,0,0.32);
+}
+.cta-card-role {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    color: var(--red);
+    margin-bottom: 10px;
+}
+.cta-card-name {
+    font-size: 56px;
+    font-weight: 900;
+    line-height: 1.05;
+    margin-bottom: 30px;
+}
+.cta-info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 0;
+    border-top: 1px solid rgba(255,255,255,0.16);
+    gap: 16px;
+}
+.cta-info-row .ci-k { font-family: var(--font-mono); font-size: 13px; color: rgba(255,255,255,0.58); letter-spacing: 0.1em; }
+.cta-info-row .ci-v { font-family: var(--font-mono); font-size: 24px; font-weight: 700; color: #fff; flex: 1; text-align: right; }
+.btn-mini-copy {
+    border: 1px solid rgba(255,255,255,0.28);
+    background: rgba(255,255,255,0.06);
+    color: #fff;
+    padding: 6px 12px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    transition: background 0.2s, border-color 0.2s;
+}
+.btn-mini-copy:hover { background: var(--red); border-color: var(--red); }
+
+.cta-main-btns {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 14px;
+    margin-top: 30px;
+}
+.cta-btn {
+    padding: 17px 22px;
+    font-size: 17px;
+    font-weight: 800;
+    text-decoration: none;
+    text-align: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: transform 0.15s, opacity 0.2s;
+}
+.cta-btn:hover { transform: translateY(-2px); }
+.cta-btn.wa { background: var(--red); color: #fff; }
+.cta-btn.mail { background: #fff; color: var(--ink); }
+.cta-footnote {
+    margin-top: 22px;
+    font-size: 15px;
+    color: rgba(255,255,255,0.62);
+    line-height: 1.55;
+}
+
+/* ===========================================
+   CONTROLS, OVERVIEW & LIGHTBOX MODAL
+   =========================================== */
+.progress-top { position: fixed; top: 0; left: 0; height: 3px; background: var(--red); z-index: 1001; transition: width 0.35s var(--ease); }
+.deck-controls {
+    position: fixed; right: 24px; bottom: 14px; z-index: 1000;
+    display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
+    background: rgba(11, 12, 14, 0.86); backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,0.16); box-shadow: 0 8px 26px rgba(0,0,0,0.35);
+    color: #fff; font-family: var(--font-sans); font-size: 12px; transition: opacity 0.35s ease;
+}
+.deck-controls.idle { opacity: 0.35; }
+.deck-controls:hover { opacity: 1 !important; }
+.deck-controls button { background: transparent; border: none; color: #fff; width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
+.deck-controls button:hover { background: rgba(255,255,255,0.16); }
+.deck-controls .pill-btn { width: auto; padding: 0 11px; border-radius: 999px; font-size: 12px; }
+.deck-controls .hint-btn { background: rgba(239,59,45,0.22); color: #FF9C93; border: 1px solid rgba(239,59,45,0.5); }
+.deck-controls .hint-btn:hover { background: var(--red); color: #fff; }
+.deck-controls .page-counter { min-width: 54px; text-align: center; font-family: var(--font-mono); font-weight: 600; }
+.deck-controls .sep { width: 1px; height: 14px; background: rgba(255,255,255,0.2); }
+
+.lightbox-modal {
+    position: fixed; inset: 0; background: rgba(8, 9, 12, 0.92); backdrop-filter: blur(12px);
+    z-index: 2500; display: none; align-items: center; justify-content: center; flex-direction: column; padding: 36px;
+}
+.lightbox-modal.open { display: flex; }
+.lightbox-modal img { max-width: 86vw; max-height: 78vh; object-fit: contain; border: 2px solid rgba(255,255,255,0.22); box-shadow: 0 30px 80px rgba(0,0,0,0.6); }
+.lightbox-bar { margin-top: 18px; display: flex; align-items: center; gap: 18px; color: #fff; font-family: var(--font-mono); font-size: 14px; }
+.lightbox-close { background: var(--red); color: #fff; border: none; padding: 8px 18px; font-weight: 700; }
+
+.overview-overlay {
+    position: fixed; inset: 0; background: rgba(11, 12, 14, 0.95); backdrop-filter: blur(18px);
+    z-index: 2400; display: none; flex-direction: column; padding: 36px 48px; overflow-y: auto; color: #fff; font-family: var(--font-sans);
+}
+.overview-overlay.open { display: flex; }
+.overview-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+.overview-close { background: var(--red); color: #fff; border: none; padding: 8px 18px; font-weight: 700; }
+.overview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+.overview-item { border: 1px solid rgba(255,255,255,0.16); padding: 18px 20px; background: rgba(255,255,255,0.04); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+.overview-item:hover, .overview-item.current { border-color: var(--red); background: rgba(239,59,45,0.14); }
+.overview-item .ov-num { font-family: var(--font-mono); font-size: 12px; color: var(--red); font-weight: 700; margin-bottom: 6px; }
+.overview-item .ov-title { font-size: 16px; font-weight: 700; line-height: 1.4; }
+
+@media print {
+    html, body { width: 1920px; height: auto; overflow: visible; background: #fff; }
+    .deck-viewport { position: static; overflow: visible; background: #fff; }
+    .deck-stage { position: static; width: auto; height: auto; transform: none !important; background: none; }
+    .slide {
+        position: relative; display: block !important; visibility: visible !important;
+        opacity: 1 !important; pointer-events: auto !important;
+        width: 1920px; height: 1080px; break-after: page; page-break-after: always;
+    }
+    .slide:last-child { break-after: auto; page-break-after: auto; }
+    .deck-controls, .progress-top, .overview-overlay, .lightbox-modal, .ix-popup { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.15s !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- Auto-Popup Interaction Hint (Triggers on entering each slide) -->
+<aside class="ix-popup" id="ixPopup" role="status" aria-live="polite">
+    <span class="ix-popup-badge">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+        可點擊互動
+    </span>
+    <div class="ix-popup-body">
+        <div class="ix-popup-title" id="ixPopupTitle">本頁支援互動體驗</div>
+        <div class="ix-popup-sub" id="ixPopupSub">點擊畫面指定按鈕即可即場操作</div>
+    </div>
+    <button type="button" class="ix-popup-close" id="btnCloseIxPopup">知道了 ✕</button>
+</aside>
+
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- ======================================================
+     SLIDE 01 · COVER + INTERACTIVE SHUTTER
+     ====================================================== -->
+<section class="slide active visible"
+    data-title="封面 · PoPic 品牌活動專屬自拍機租賃方案"
+    data-hint-title="試試按右下角「按快門試拍」按鈕！"
+    data-hint-sub="會觸發真實快門閃光，並即場彈出 W Hong Kong / Capital Works 實拍成片（點擊成片可放大）">
+    <div class="wrap">
+        <div class="hud-bar">
+            <div class="hud-left">
+                <img src="assets/logo-dark.png" alt="PoPic">
+                <span class="hud-cam-code"><i class="rec-dot"></i>POPIC · EVENT SYSTEM</span>
+            </div>
+            <div class="hud-center">BRAND EVENT PHOTOBOOTH PROPOSAL</div>
+            <div class="hud-right">
+                <span class="hud-spec-pill">ISO 400 · F/2.0</span>
+                <span class="hud-frame-num">FRAME 01A</span>
+            </div>
+        </div>
+        <div class="cover-grid">
+            <div class="cover-left">
+                <div>
+                    <div class="kicker reveal d1">PoPic · 品牌活動專屬自拍機租賃方案</div>
+                    <h1 class="h1 reveal d2">讓賓客主動停低、<br>影相、帶走品牌</h1>
+                    <p class="lead reveal d3">結合高質感外觀與專業熱昇華輸出——一機同時印相及印雙面閃卡、全離線穩定運作，由觸控界面到相框為每場品牌活動全方位度身訂造。</p>
+                </div>
+                <div class="cover-specs reveal d4">
+                    <div class="cs-item">
+                        <span class="cs-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="13" height="16"/><path d="M16 8h5v12H9v-4"/></svg></span>
+                        <div><div class="cs-k">01 / DUAL OUTPUT</div><div class="cs-v">即時相片 ＋ 雙面閃卡</div></div>
+                    </div>
+                    <div class="cs-item">
+                        <span class="cs-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
+                        <div><div class="cs-k">02 / ZERO-WIFI</div><div class="cs-v">全離線穩定拍攝及列印</div></div>
+                    </div>
+                    <div class="cs-item">
+                        <span class="cs-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>
+                        <div><div class="cs-k">03 / MODULAR</div><div class="cs-v">散裝模組 · 輕鬆進駐各類場地</div></div>
+                    </div>
+                    <div class="cs-item">
+                        <span class="cs-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+                        <div><div class="cs-k">04 / BESPOKE</div><div class="cs-v">觸控界面與相框全方位訂製</div></div>
+                    </div>
+                </div>
+            </div>
+            <div class="cover-right reveal d3">
+                <div class="vf-stage" id="coverVf">
+                    <img src="assets/w_hk_booth.jpg" alt="W Hong Kong PoPic 自拍機實拍" class="booth-hero">
+                    <div class="af-reticle" id="afReticle"><div class="af-cross"></div></div>
+                    <div class="camera-flash" id="coverFlash"></div>
+                    <div class="ejected-print" id="ejectedPrint" title="點擊檢視實拍大圖">
+                        <img src="assets/whk_photo_1.jpg" alt="即影即印成片" id="ejectedImg">
+                        <div class="ep-tag"><span id="ejectedLabel">W HONG KONG</span><span id="ejectedIdx">#01</span></div>
+                    </div>
+                    <div class="shutter-dock">
+                        <div class="shutter-info">
+                            LIVE INSTALLATION · W HONG KONG 2026
+                            <strong id="shutterStatus">點擊右側快門，即時體驗 PoPic 出相效果</strong>
+                        </div>
+                        <button type="button" class="btn-shutter" id="btnShutter">
+                            <span class="s-ring"></span>按快門試拍
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ======================================================
+     SLIDE 02 · WHY POPIC
+     ====================================================== -->
+<section class="slide"
+    data-title="核心優勢 · 為什麼品牌活動選擇 PoPic"
+    data-hint-title="點擊右上角切換「活動痛點對照」，或點選下方 01–04 欄"
+    data-hint-sub="一鍵對比傳統活動現場痛點與 PoPic 解法，並展開每項優勢的重點說明">
+    <div class="wrap">
+        <div class="hud-bar">
+            <div class="hud-left">
+                <img src="assets/logo-dark.png" alt="PoPic">
+                <span class="hud-cam-code"><i class="rec-dot"></i>CORE ADVANTAGES</span>
+            </div>
+            <div class="hud-center">WHY BRANDS CHOOSE POPIC</div>
+            <div class="hud-right">
+                <span class="hud-spec-pill">4 PILLARS</span>
+                <span class="hud-frame-num">FRAME 02A</span>
+            </div>
+        </div>
+        <div class="head-row">
+            <div>
+                <div class="kicker reveal d1">核心產品優勢</div>
+                <h2 class="h2 reveal d2">為什麼品牌活動選擇 PoPic</h2>
+            </div>
+            <div class="seg-ctrl reveal d2" role="tablist" aria-label="切換檢視模式">
+                <button type="button" class="seg-btn active" data-why-mode="advantage"><span class="tap-dot"></span>PoPic 四大優勢</button>
+                <button type="button" class="seg-btn" data-why-mode="pain">切換：活動痛點對照</button>
+            </div>
+        </div>
+        <div class="why-grid reveal d3" id="whyGrid">
+            <button type="button" class="why-col active" data-why-idx="0">
+                <div>
+                    <div class="why-head-row">
+                        <div class="why-num">01</div>
+                        <span class="why-ico-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="13" height="16"/><path d="M16 8h5v12H9v-4"/><circle cx="8" cy="10" r="1.5"/></svg></span>
+                    </div>
+                    <div class="why-pain-pill" id="wp0">DUAL OUTPUT</div>
+                    <h3 id="wt0">同時印閃卡及印相</h3>
+                    <p id="wd0">單部主機同時輸出相片與專屬閃卡，賓客帶走留念、品牌自然留低。</p>
+                </div>
+                <div class="why-foot"><span>點擊聚焦詳情</span><span>→</span></div>
+            </button>
+            <button type="button" class="why-col" data-why-idx="1">
+                <div>
+                    <div class="why-head-row">
+                        <div class="why-num">02</div>
+                        <span class="why-ico-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="2" y1="2" x2="22" y2="22"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg></span>
+                    </div>
+                    <div class="why-pain-pill" id="wp1">OFFLINE READY</div>
+                    <h3 id="wt1">支援離線穩定拍攝</h3>
+                    <p id="wd1">無需依賴場地 Wi-Fi，拍攝與列印照常穩定運作，無懼人流高峰。</p>
+                </div>
+                <div class="why-foot"><span>點擊聚焦詳情</span><span>→</span></div>
+            </button>
+            <button type="button" class="why-col" data-why-idx="2">
+                <div>
+                    <div class="why-head-row">
+                        <div class="why-num">03</div>
+                        <span class="why-ico-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>
+                    </div>
+                    <div class="why-pain-pill" id="wp2">MODULAR SETUP</div>
+                    <h3 id="wt2">靈活進撤場與散裝安裝</h3>
+                    <p id="wd2">散裝模組輕鬆進駐商場、酒店及各類場地，無懼窄門或標準升降機。</p>
+                </div>
+                <div class="why-foot"><span>點擊聚焦詳情</span><span>→</span></div>
+            </button>
+            <button type="button" class="why-col" data-why-idx="3">
+                <div>
+                    <div class="why-head-row">
+                        <div class="why-num">04</div>
+                        <span class="why-ico-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
+                    </div>
+                    <div class="why-pain-pill" id="wp3">FULL BRANDING</div>
+                    <h3 id="wt3">界面及相框度身訂造</h3>
+                    <p id="wd3">由操作螢幕到實體相框，全方位呈現品牌視覺識別與活動主題。</p>
+                </div>
+                <div class="why-foot"><span>點擊聚焦詳情</span><span>→</span></div>
+            </button>
+        </div>
+        <div class="why-detail-bar reveal d4">
+            <span class="tag-k" id="whyDetailKey">FOCUS 01 · DUAL OUTPUT</span>
+            <span class="tag-v" id="whyDetailText">一部主機同時滿足「派對即影即印打卡」與「VIP 閃卡收藏／優惠換領」，大幅提升現場停留時間與品牌留存率。</span>
+        </div>
+    </div>
+</section>
+
+<!-- ======================================================
+     SLIDE 03 · DUAL OUTPUT SPEC (相片 + 閃卡)
+     ====================================================== -->
+<section class="slide"
+    data-title="核心賣點 01 · 單機兼具相片與閃卡列印"
+    data-hint-title="點擊右上角或左／右面板，可展開聚焦檢視單一輸出模式"
+    data-hint-sub="自由切換「並排對照」、「即時實體相片」或「專屬閃卡」詳細規格">
+    <div class="wrap">
+        <div class="hud-bar">
+            <div class="hud-left">
+                <img src="assets/logo-dark.png" alt="PoPic">
+                <span class="hud-cam-code"><i class="rec-dot"></i>OUTPUT SPEC</span>
+            </div>
+            <div class="hud-center">CORE FEATURE 01 · DUAL ENGINE</div>
+            <div class="hud-right">
+                <span class="hud-spec-pill">PHOTO + FLASH CARD</span>
+                <span class="hud-frame-num">FRAME 03A</span>
+            </div>
+        </div>
+        <div class="head-row">
+            <div>
+                <div class="kicker reveal d1">核心賣點 01 · 雙重輸出規格</div>
+                <h2 class="h2 reveal d2">單機兼具相片與專屬閃卡列印</h2>
+            </div>
+            <div class="seg-ctrl reveal d2" role="tablist" aria-label="輸出模式聚焦">
+                <button type="button" class="seg-btn active" data-dual="both"><span class="tap-dot"></span>並排對照</button>
+                <button type="button" class="seg-btn" data-dual="focus-a">聚焦：實體相片</button>
+                <button type="button" class="seg-btn" data-dual="focus-b">聚焦：專屬閃卡</button>
+            </div>
+        </div>
+        <div class="dual-stage reveal d3" id="dualStage">
+            <div class="dual-pane pane-a" data-dual-click="focus-a">
+                <div>
+                    <div class="pane-head">
+                        <span class="pane-code">OUTPUT MODE A · PHOTO PRINT</span>
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>
+                    </div>
+                    <h3>即時實體相片列印</h3>
+                    <div class="dual-infographic">
+                        <svg viewBox="0 0 640 118" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <!-- 4-cut photo strip diagram -->
+                            <rect x="16" y="10" width="90" height="98" fill="#FFFFFF" stroke="#0B0C0E" stroke-width="2"/>
+                            <rect x="24" y="18" width="34" height="34" fill="#F1F0EB" stroke="#0B0C0E" stroke-width="1.4"/>
+                            <rect x="64" y="18" width="34" height="34" fill="#F1F0EB" stroke="#0B0C0E" stroke-width="1.4"/>
+                            <rect x="24" y="57" width="34" height="34" fill="#F1F0EB" stroke="#0B0C0E" stroke-width="1.4"/>
+                            <rect x="64" y="57" width="34" height="34" fill="#EF3B2D" fill-opacity="0.16" stroke="#EF3B2D" stroke-width="1.4"/>
+                            <rect x="36" y="96" width="50" height="6" fill="#0B0C0E"/>
+                            <text x="128" y="34" fill="#0B0C0E" font-family="Noto Sans TC" font-size="14" font-weight="800">多格客製版面</text>
+                            <text x="128" y="54" fill="#4E5157" font-family="JetBrains Mono" font-size="11">1-CUT / 2-CUT / 4-CUT</text>
+                            <text x="128" y="88" fill="#EF3B2D" font-family="JetBrains Mono" font-size="11" font-weight="700">● 底部品牌標誌區</text>
+                            <!-- Divider arrow -->
+                            <line x1="322" y1="59" x2="366" y2="59" stroke="#0B0C0E" stroke-width="2"/>
+                            <polyline points="358,52 367,59 358,66" stroke="#0B0C0E" stroke-width="2" fill="none"/>
+                            <!-- Thermal Sublimation 3-layer stack -->
+                            <polygon points="402,42 486,20 570,42 486,64" fill="#EF3B2D" fill-opacity="0.18" stroke="#EF3B2D" stroke-width="1.8"/>
+                            <polygon points="402,60 486,38 570,60 486,82" fill="#FFFFFF" stroke="#0B0C0E" stroke-width="1.6"/>
+                            <polygon points="402,78 486,56 570,78 486,100" fill="#E6E4DE" stroke="#0B0C0E" stroke-width="1.6"/>
+                            <text x="582" y="45" fill="#EF3B2D" font-family="Noto Sans TC" font-size="12" font-weight="800">防水保護膜</text>
+                            <text x="582" y="66" fill="#0B0C0E" font-family="Noto Sans TC" font-size="12" font-weight="700">熱昇華色層</text>
+                            <text x="582" y="87" fill="#4E5157" font-family="Noto Sans TC" font-size="12">高磅相紙層</text>
+                        </svg>
+                    </div>
+                    <table class="spec-tbl">
+                        <tr><td><span class="spec-k-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>經典多格相紙</span></td><td>支援直式四格、多格拼貼與多款專屬相片版面。</td></tr>
+                        <tr><td><span class="spec-k-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>高速熱昇華顯影</span></td><td>數秒內完成防水、防指紋高清相片列印，色彩細膩清晰。</td></tr>
+                        <tr><td><span class="spec-k-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>高留存紀念品</span></td><td>賓客隨身攜帶與打卡分享，成為自然的品牌流動宣傳。</td></tr>
+                    </table>
+                </div>
+                <div class="pane-tags">
+                    <span>直式四格 / 多格版面</span>
+                    <span>防水防指紋相紙</span>
+                    <span>派對即影即取</span>
+                </div>
+            </div>
+            <div class="dual-pane pane-b" data-dual-click="focus-b">
+                <div>
+                    <div class="pane-head">
+                        <span class="pane-code">OUTPUT MODE B · COLLECTIBLE FLASH CARD</span>
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                    </div>
+                    <h3>專屬閃卡列印</h3>
+                    <div class="dual-infographic">
+                        <svg viewBox="0 0 640 118" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <!-- Front Flash Card -->
+                            <rect x="24" y="10" width="84" height="98" rx="8" fill="#181A20" stroke="#FFFFFF" stroke-width="1.8"/>
+                            <rect x="34" y="20" width="64" height="50" rx="3" fill="#2A2E38" stroke="#EF3B2D" stroke-width="1.4"/>
+                            <circle cx="66" cy="40" r="9" stroke="#FFFFFF" stroke-width="1.5"/>
+                            <path d="M51 64c2-8 28-8 30 0" stroke="#FFFFFF" stroke-width="1.5"/>
+                            <rect x="34" y="78" width="42" height="5" fill="#FFFFFF" fill-opacity="0.7"/>
+                            <rect x="34" y="88" width="64" height="6" fill="#EF3B2D"/>
+                            <text x="124" y="36" fill="#FFFFFF" font-family="Noto Sans TC" font-size="14" font-weight="800">正面 · 個人專屬</text>
+                            <text x="124" y="56" fill="#A1A5AE" font-family="JetBrains Mono" font-size="11">PORTRAIT + ID NO.</text>
+                            <text x="124" y="86" fill="#EF3B2D" font-family="JetBrains Mono" font-size="11" font-weight="700">● 即拍人像與編號</text>
+                            <!-- Flip icon -->
+                            <path d="M312 52h46m0 0-8-7m8 7-8 7" stroke="#EF3B2D" stroke-width="2"/>
+                            <path d="M358 68h-46m0 0 8-7m-8 7 8 7" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1.8"/>
+                            <!-- Back Flash Card -->
+                            <rect x="384" y="10" width="84" height="98" rx="8" fill="#181A20" stroke="#EF3B2D" stroke-width="1.8"/>
+                            <circle cx="426" cy="44" r="18" stroke="#EF3B2D" stroke-width="1.8"/>
+                            <circle cx="426" cy="44" r="6" fill="#EF3B2D"/>
+                            <!-- Barcode -->
+                            <path d="M402 78v16M408 78v16M412 78v16M419 78v16M424 78v16M430 78v16M436 78v16M441 78v16M448 78v16" stroke="#FFFFFF" stroke-width="2"/>
+                            <text x="484" y="36" fill="#FFFFFF" font-family="Noto Sans TC" font-size="14" font-weight="800">背面 · 品牌收藏</text>
+                            <text x="484" y="56" fill="#A1A5AE" font-family="JetBrains Mono" font-size="11">BRAND ART + BARCODE</text>
+                            <text x="484" y="86" fill="#4ADE80" font-family="JetBrains Mono" font-size="11" font-weight="700">● 優惠條碼 / VIP 識別</text>
+                        </svg>
+                    </div>
+                    <table class="spec-tbl">
+                        <tr><td><span class="spec-k-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>硬挺閃卡質感</span></td><td>媲美收藏級硬卡質感，適合貴賓通行證或品牌限定收藏閃卡。</td></tr>
+                        <tr><td><span class="spec-k-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>靈活雙面配置</span></td><td>可印製個人頭像、限定編號、主題背面及優惠條碼。</td></tr>
+                        <tr><td><span class="spec-k-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/></svg>提升活動價值</span></td><td>串聯 VIP 識別或現場換領，滿足多元品牌推廣互動玩法。</td></tr>
+                    </table>
+                </div>
+                <div class="pane-tags">
+                    <span>正反雙面印製</span>
+                    <span>頭像 / 編號 / 優惠條碼</span>
+                    <span>限定收藏閃卡</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ======================================================
+     SLIDE 04 · INTERACTIVE SAMPLE LAB (相框 + 雙面閃卡)
+     ====================================================== -->
+<section class="slide"
+    data-title="實品互動預覽 · 相片相框與雙面閃卡"
+    data-hint-title="左側點擊 4 款相框即時切換；右側點擊兩張閃卡 3D 翻看正反面！"
+    data-hint-sub="所有樣本均為 W Hong Kong 真實訂製款，滑鼠移過閃卡亦支援 3D 傾斜反光">
+    <div class="wrap">
+        <div class="hud-bar">
+            <div class="hud-left">
+                <img src="assets/logo-dark.png" alt="PoPic">
+                <span class="hud-cam-code"><i class="rec-dot"></i>INTERACTIVE SAMPLE LAB</span>
+            </div>
+            <div class="hud-center">W HONG KONG PRODUCTION SAMPLES</div>
+            <div class="hud-right">
+                <span class="hud-spec-pill">LIVE PREVIEW</span>
+                <span class="hud-frame-num">FRAME 04A</span>
+            </div>
+        </div>
+        <div class="head-row">
+            <div>
+                <div class="kicker reveal d1">實品互動預覽 · W HONG KONG 實作</div>
+                <h2 class="h2 reveal d2">親自試選相框，並點擊翻轉雙面閃卡</h2>
+            </div>
+        </div>
+        <div class="lab-grid reveal d3">
+            <!-- Left: Live Frame Switcher -->
+            <div class="lab-panel">
+                <div class="lab-top">
+                    <h3>主題相紙相框 · 即時切換</h3>
+                    <span style="font-family:var(--font-mono);font-size:13px;color:var(--red);font-weight:700;" id="activeFrameTag">FRAME 01 / W RED</span>
+                </div>
+                <div class="frame-workspace">
+                    <div class="frame-preview-box">
+                        <div class="frame-stage-card show-sample" id="frameStageCard">
+                            <img src="assets/frame_1.jpg" alt="已選相框" class="frame-base" id="mainFrameImg">
+                            <img src="assets/w_hk_booth.jpg" alt="現場實拍示意" class="sample-overlay">
+                        </div>
+                    </div>
+                    <div class="frame-picker">
+                        <div class="thumb-grid" id="frameThumbs">
+                            <button type="button" class="thumb-btn active" data-src="assets/frame_1.jpg" data-label="FRAME 01 / W RED">
+                                <img src="assets/frame_1.jpg" alt="經典紅框"><span>經典紅</span>
+                            </button>
+                            <button type="button" class="thumb-btn" data-src="assets/frame_2.jpg" data-label="FRAME 02 / W PLUM">
+                                <img src="assets/frame_2.jpg" alt="品牌紫框"><span>品牌紫</span>
+                            </button>
+                            <button type="button" class="thumb-btn" data-src="assets/frame_3.jpg" data-label="FRAME 03 / FESTIVE PINE">
+                                <img src="assets/frame_3.jpg" alt="松針聖誕"><span>松針聖誕</span>
+                            </button>
+                            <button type="button" class="thumb-btn" data-src="assets/frame_4.jpg" data-label="FRAME 04 / HOLIDAY GIFT">
+                                <img src="assets/frame_4.jpg" alt="節慶插畫"><span>節慶插畫</span>
+                            </button>
+                        </div>
+                        <button type="button" class="btn-toggle-sample" id="btnToggleSample">切換：檢視純相框透視 / 套圖效果</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: 3D Flip Flash Cards -->
+            <div class="lab-panel dark-panel">
+                <div class="lab-top">
+                    <h3>雙面客製閃卡 · 3D 翻面體驗</h3>
+                    <span style="font-family:var(--font-mono);font-size:13px;color:var(--red);font-weight:700;">CLICK CARD TO FLIP 180°</span>
+                </div>
+                <div class="pvc-stage">
+                    <div class="flip-col">
+                        <div class="flip-scene" data-flip-target="flashCard1">
+                            <div class="flip-card flipped" id="flashCard1">
+                                <div class="flip-face front"><img src="assets/card_1.png" alt="黑金音樂閃卡正面"><div class="flip-sheen"></div></div>
+                                <div class="flip-face back"><img src="assets/card_2.png" alt="黑金黑膠閃卡背面"><div class="flip-sheen"></div></div>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-flip" data-flip-btn="flashCard1">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                            <span id="flashCard1Lbl">目前：背面黑膠設計 · 翻看正面</span>
+                        </button>
+                    </div>
+                    <div class="flip-col">
+                        <div class="flip-scene" data-flip-target="flashCard2">
+                            <div class="flip-card flipped" id="flashCard2">
+                                <div class="flip-face front"><img src="assets/card_3.png" alt="Made The List 閃卡正面"><div class="flip-sheen"></div></div>
+                                <div class="flip-face back"><img src="assets/card_4.png" alt="Made The List 閃卡背面"><div class="flip-sheen"></div></div>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-flip" data-flip-btn="flashCard2">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                            <span id="flashCard2Lbl">目前：背面品牌圖騰 · 翻看正面</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ======================================================
+     SLIDE 05 (REDESIGNED) · CRYSTAL-CLEAR 2 SELLING POINTS
+     ====================================================== -->
+<section class="slide theme-ink"
+    data-title="核心賣點 02 & 03 · 100% 離線運作 × 散裝靈活進撤場"
+    data-hint-title="點擊左側紅色開關實測「場地 Wi-Fi 中斷」時的運作表現"
+    data-hint-sub="右側亦可點選 01–03 檢視進撤場彈性細節">
+    <div class="wrap">
+        <div class="hud-bar">
+            <div class="hud-left">
+                <img src="assets/logo-light.png" alt="PoPic">
+                <span class="hud-cam-code"><i class="rec-dot"></i>RELIABILITY & LOGISTICS</span>
+            </div>
+            <div class="hud-center">CORE FEATURES 02 & 03 · ZERO DOWNTIME</div>
+            <div class="hud-right">
+                <span class="hud-spec-pill">OFFLINE + MODULAR</span>
+                <span class="hud-frame-num">FRAME 05A</span>
+            </div>
+        </div>
+        <div class="head-row">
+            <div>
+                <div class="kicker reveal d1">核心賣點 02 & 03 · 現場執行零風險</div>
+                <h2 class="h2 reveal d2">兩大場地保障：零斷線運作 × 靈活散裝進場</h2>
+            </div>
+        </div>
+        <div class="s5-split reveal d3">
+            <!-- Left Pillar: Offline -->
+            <div class="s5-pillar offline-pillar">
+                <div>
+                    <span class="s5-tag">SELLING POINT 02 · OFFLINE STABILITY</span>
+                    <div class="s5-hero-stat accent-red">100% 離線運作</div>
+                    <p class="s5-oneliner">無需依賴場地 Wi-Fi，面對商場人流高峰、酒店死角或戶外活動，拍攝與列印照常流暢進行。</p>
+                    <!-- Offline Isolation Architecture Infographic -->
+                    <svg class="s5-arch-svg" viewBox="0 0 780 118" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <!-- Venue Wi-Fi Node -->
+                        <rect id="svgWifiBox" x="6" y="20" width="166" height="78" fill="#2A1617" stroke="#EF3B2D" stroke-width="2" stroke-dasharray="6 4"/>
+                        <text x="89" y="52" text-anchor="middle" fill="#FF8A80" id="svgWifiTxt1" font-family="Noto Sans TC" font-size="15" font-weight="800">場地 Wi-Fi</text>
+                        <text x="89" y="76" text-anchor="middle" fill="#FF8A80" id="svgWifiTxt2" font-family="JetBrains Mono" font-size="12" font-weight="700">✕ 訊號中斷</text>
+                        <!-- Isolation Barrier -->
+                        <line x1="176" y1="59" x2="254" y2="59" stroke="#EF3B2D" stroke-width="2" stroke-dasharray="5 5"/>
+                        <circle cx="215" cy="59" r="15" fill="#0B0C0E" stroke="#EF3B2D" stroke-width="2"/>
+                        <text x="215" y="64" text-anchor="middle" fill="#EF3B2D" id="svgBarrierSym" font-family="JetBrains Mono" font-size="15" font-weight="700">✕</text>
+                        <!-- PoPic Local Core -->
+                        <rect x="258" y="14" width="218" height="90" fill="#18221D" stroke="#4ADE80" stroke-width="2.2"/>
+                        <text x="367" y="48" text-anchor="middle" fill="#FFFFFF" font-family="Space Grotesk, Noto Sans TC" font-size="18" font-weight="800">PoPic 本機核心</text>
+                        <text x="367" y="74" text-anchor="middle" fill="#4ADE80" font-family="JetBrains Mono" font-size="12" font-weight="700">● 獨立本機運算 / 列印</text>
+                        <!-- Branches to 3 outputs -->
+                        <path d="M476 59 H528 M528 24 V94 M528 24 H562 M528 59 H562 M528 94 H562" stroke="#4ADE80" stroke-width="2"/>
+                        <rect x="564" y="8" width="208" height="30" fill="#132319" stroke="#4ADE80" stroke-width="1.4"/>
+                        <text x="668" y="28" text-anchor="middle" fill="#FFFFFF" font-family="Noto Sans TC" font-size="14" font-weight="700">即時拍攝系統 · 零延遲</text>
+                        <rect x="564" y="44" width="208" height="30" fill="#132319" stroke="#4ADE80" stroke-width="1.4"/>
+                        <text x="668" y="64" text-anchor="middle" fill="#FFFFFF" font-family="Noto Sans TC" font-size="14" font-weight="700">高速熱昇華印相 · 穩定</text>
+                        <rect x="564" y="80" width="208" height="30" fill="#132319" stroke="#4ADE80" stroke-width="1.4"/>
+                        <text x="668" y="100" text-anchor="middle" fill="#FFFFFF" font-family="Noto Sans TC" font-size="14" font-weight="700">雙面閃卡輸出 · 不間斷</text>
+                    </svg>
+                </div>
+                <div class="s5-sim-box">
+                    <div class="s5-sim-head">
+                        <span class="s5-wifi-badge is-down" id="s5WifiBadge">● 場地 Wi-Fi：已模擬中斷</span>
+                        <button type="button" class="btn-s5-toggle" id="btnWifiSim">切換：正常連線</button>
+                    </div>
+                    <div class="s5-lights">
+                        <div class="s5-light"><strong>即時拍攝</strong><span>● ONLINE</span></div>
+                        <div class="s5-light"><strong>熱昇華印相</strong><span>● ONLINE</span></div>
+                        <div class="s5-light"><strong>雙面印閃卡</strong><span>● ONLINE</span></div>
+                    </div>
+                    <p class="s5-caption" id="s5WifiNote">實測結果：外部網絡完全中斷時，PoPic 三大核心輸出模組仍全線獨立運行，活動流程絕不卡頓。</p>
+                </div>
+            </div>
+
+            <!-- Right Pillar: Modular -->
+            <div class="s5-pillar">
+                <div>
+                    <span class="s5-tag">SELLING POINT 03 · MODULAR INSTALLATION</span>
+                    <div class="s5-hero-stat">散裝靈活進撤場</div>
+                    <p class="s5-oneliner">打破大型裝置的運輸與空間限制，無論商場、酒店或特色場地皆可順利進駐。</p>
+                    <!-- Modular Logistics Flow Infographic -->
+                    <svg class="s5-mod-flow-svg" viewBox="0 0 780 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="6" y="10" width="222" height="56" fill="#1C1F27" stroke="#EF3B2D" stroke-width="1.8"/>
+                        <text x="117" y="34" text-anchor="middle" fill="#EF3B2D" font-family="JetBrains Mono" font-size="11" font-weight="700">01 · ACCESS</text>
+                        <text x="117" y="54" text-anchor="middle" fill="#FFFFFF" font-family="Noto Sans TC" font-size="15" font-weight="700">分件過窄門 / 標準電梯</text>
+                        <path d="M234 38 H274 M266 31 L275 38 L266 45" stroke="#EF3B2D" stroke-width="2"/>
+                        <rect x="279" y="10" width="222" height="56" fill="#1C1F27" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="1.6"/>
+                        <text x="390" y="34" text-anchor="middle" fill="#A1A5AE" font-family="JetBrains Mono" font-size="11" font-weight="700">02 · ASSEMBLE</text>
+                        <text x="390" y="54" text-anchor="middle" fill="#FFFFFF" font-family="Noto Sans TC" font-size="15" font-weight="700">現場裝嵌校準與實測</text>
+                        <path d="M507 38 H547 M539 31 L548 38 L539 45" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="2"/>
+                        <rect x="552" y="10" width="222" height="56" fill="#1C1F27" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="1.6"/>
+                        <text x="663" y="34" text-anchor="middle" fill="#A1A5AE" font-family="JetBrains Mono" font-size="11" font-weight="700">03 · TEARDOWN</text>
+                        <text x="663" y="54" text-anchor="middle" fill="#FFFFFF" font-family="Noto Sans TC" font-size="15" font-weight="700">閉館 / 深夜高效撤場</text>
+                    </svg>
+                </div>
+                <div class="s5-mod-list" id="s5ModList">
+                    <button type="button" class="s5-mod-item active" data-mod="0">
+                        <span class="s5-mod-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>
+                        <div>
+                            <h4>01 · 散裝模組結構</h4>
+                            <p>輕鬆通過窄門、樓梯及標準載客升降機，毋須依賴特大貨梯。</p>
+                        </div>
+                    </button>
+                    <button type="button" class="s5-mod-item" data-mod="1">
+                        <span class="s5-mod-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>
+                        <div>
+                            <h4>02 · 極速現場組裝與校準</h4>
+                            <p>專業團隊到場迅速完成裝嵌、燈光與色彩校準，活動前實測就緒。</p>
+                        </div>
+                    </button>
+                    <button type="button" class="s5-mod-item" data-mod="2">
+                        <span class="s5-mod-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+                        <div>
+                            <h4>03 · 彈性進撤場時段</h4>
+                            <p>全面配合商場閉館、酒店交場或深夜時段高效進撤場。</p>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ======================================================
+     SLIDE 06 (REDESIGNED) · REAL POPIC UI TOUCH SCREEN PREVIEW
+     ====================================================== -->
+<section class="slide"
+    data-title="核心賣點 04 · 實機操作界面及相框全方位度身訂造"
+    data-hint-title="直接點擊右側 PoPic 真實機台螢幕（或下方 6 步標籤）體驗完整操作流程！"
+    data-hint-sub="示範採用 PoPic 交廠實機介面，所有頁面視覺、相框與閃卡皆可按品牌 VI 訂製">
+    <div class="wrap">
+        <div class="hud-bar">
+            <div class="hud-left">
+                <img src="assets/logo-dark.png" alt="PoPic">
+                <span class="hud-cam-code"><i class="rec-dot"></i>REAL KIOSK UI PREVIEW</span>
+            </div>
+            <div class="hud-center">CORE FEATURE 04 · BESPOKE BRANDING</div>
+            <div class="hud-right">
+                <span class="hud-spec-pill">ACTUAL UI SCREEN</span>
+                <span class="hud-frame-num">FRAME 06A</span>
+            </div>
+        </div>
+        <div class="head-row">
+            <div>
+                <div class="kicker reveal d1">核心賣點 04 · 品牌專屬美學</div>
+                <h2 class="h2 reveal d2">界面及相框全方位度身訂造</h2>
+            </div>
+        </div>
+        <div class="ui-grid reveal d3">
+            <div class="ui-left">
+                <div class="ui-points">
+                    <div class="ui-pt">
+                        <span class="ui-pt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+                        <div><h4>01 · 專屬觸控操作界面</h4><p>依品牌主色系、字體與主題動畫訂製觸控操作畫面，賓客第一步點擊即感受品牌格調。</p></div>
+                    </div>
+                    <div class="ui-pt">
+                        <span class="ui-pt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span>
+                        <div><h4>02 · 度身訂造相框與閃卡</h4><p>支援多款活動限定圖案、多格版面與品牌標誌排版，相片與雙面閃卡風格統一。</p></div>
+                    </div>
+                    <div class="ui-pt">
+                        <span class="ui-pt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
+                        <div><h4>03 · 一致的現場品牌體驗</h4><p>由機身視覺、實機觸控流程到實體成品，完整強化賓客對活動主題與品牌的記憶。</p></div>
+                    </div>
+                </div>
+                <div class="ui-note-box">
+                    <strong>ACTUAL POPIC UI · 100% BRAND-CUSTOMIZABLE</strong>
+                    右側為 PoPic 實機操作畫面示範：從歡迎首頁、選主題、選相框、倒數拍攝、濾鏡到打印掃碼下載，每個畫面均可依貴品牌 VI 度身換裝。
+                </div>
+            </div>
+
+            <!-- Real Factory PoPic UI Interactive Screen -->
+            <div class="real-kiosk-shell">
+                <div class="kiosk-topbar">
+                    <span id="uiStepTitle">STEP 01 / 06 · 歡迎首頁（PoPic 實機介面）</span>
+                    <span style="color:var(--red);font-weight:700;">TAP SCREEN TO ADVANCE →</span>
+                </div>
+                <div class="kiosk-screen-viewport" id="realKioskScreen" title="點擊螢幕切換下一個實機畫面">
+                    <img src="assets/real_ui_01_home.jpg" alt="PoPic 真實操作螢幕" id="realUiImg">
+                    <span class="kiosk-tap-cta"><span class="tap-dot"></span>點擊螢幕模擬賓客操作（下一步 →）</span>
+                </div>
+                <div class="ui-step-bar" id="uiStepBar">
+                    <button type="button" class="ui-step-btn active" data-ui="0">01 首頁</button>
+                    <button type="button" class="ui-step-btn" data-ui="1">02 選主題</button>
+                    <button type="button" class="ui-step-btn" data-ui="2">03 選相框</button>
+                    <button type="button" class="ui-step-btn" data-ui="3">04 倒數拍攝</button>
+                    <button type="button" class="ui-step-btn" data-ui="4">05 選濾鏡</button>
+                    <button type="button" class="ui-step-btn" data-ui="5">06 打印下載</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ======================================================
+     SLIDE 07 · CASE STUDY 01: W HONG KONG
+     ====================================================== -->
+<section class="slide"
+    data-title="實績案例 01 · W Hong Kong 聖誕活動"
+    data-hint-title="點擊現場機身照或任一款 W Hong Kong 成片即可全螢幕高清放大"
+    data-hint-sub="檢視酒店級機身訂製質感與高速熱昇華相片細節">
+    <div class="wrap">
+        <div class="hud-bar">
+            <div class="hud-left">
+                <img src="assets/logo-dark.png" alt="PoPic">
+                <span class="hud-cam-code"><i class="rec-dot"></i>CASE STUDY 01</span>
+            </div>
+            <div class="hud-center">HOSPITALITY · W HONG KONG</div>
+            <div class="hud-right">
+                <span class="hud-spec-pill">CLICK TO ZOOM</span>
+                <span class="hud-frame-num">FRAME 07A</span>
+            </div>
+        </div>
+        <div class="head-row">
+            <div>
+                <div class="kicker reveal d1">商業活動實績 01 · W HONG KONG</div>
+                <h2 class="h2 reveal d2">W Hong Kong — Made The List 聖誕活動 2026</h2>
+            </div>
+        </div>
+        <div class="case-whk-grid reveal d3">
+            <div class="whk-booth-box zoomable" data-zoom-src="assets/w_hk_booth.jpg" data-zoom-cap="W Hong Kong 聖誕活動現場 PoPic 專屬機身實拍">
+                <img src="assets/w_hk_booth.jpg" alt="W Hong Kong 機身現場">
+            </div>
+            <div class="whk-right">
+                <div class="whk-prints">
+                    <div class="whk-print-card zoomable" data-zoom-src="assets/whk_photo_1.jpg" data-zoom-cap="W Hong Kong — Made The List 雙格紅色限定相框成片">
+                        <img src="assets/whk_photo_1.jpg" alt="W Hong Kong 紅框實拍">
+                    </div>
+                    <div class="whk-print-card zoomable" data-zoom-src="assets/whk_photo_2.jpg" data-zoom-cap="W Hong Kong — Made The List 四格墨綠限定相框成片">
+                        <img src="assets/whk_photo_2.jpg" alt="W Hong Kong 綠框實拍">
+                    </div>
+                </div>
+                <div class="whk-notes">
+                    <div><strong><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>品牌焦點裝置</strong><span>高質感酒店級機身設計，自然融入大堂聖誕佈置並有效吸引人流駐足。</span></div>
+                    <div><strong><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>專業級列印品質</strong><span>高速熱昇華技術呈現細膩色彩與清晰細節，多格相框成打卡焦點。</span></div>
+                    <div><strong><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>一站式技術支援</strong><span>由散裝進場組裝、測試到活動結束撤場，全程專人跟進支援。</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ======================================================
+     SLIDE 08 · CASE STUDY 02: MTR CAPITAL WORKS
+     ====================================================== -->
+<section class="slide"
+    data-title="實績案例 02 · MTR Capital Works 聖誕派對"
+    data-hint-title="點擊以下 3 張實拍成片，可打開高清檢片燈箱檢視相框設計"
+    data-hint-sub="展示企業派對如何結合主題道具與專屬相框，做到即影即印、即時帶走">
+    <div class="wrap">
+        <div class="hud-bar">
+            <div class="hud-left">
+                <img src="assets/logo-dark.png" alt="PoPic">
+                <span class="hud-cam-code"><i class="rec-dot"></i>CASE STUDY 02</span>
+            </div>
+            <div class="hud-center">CORPORATE EVENT · CONTACT SHEET</div>
+            <div class="hud-right">
+                <span class="hud-spec-pill">3 PRINTS</span>
+                <span class="hud-frame-num">FRAME 08A</span>
+            </div>
+        </div>
+        <div class="head-row">
+            <div>
+                <div class="kicker reveal d1">商業活動實績 02 · MTR CAPITAL WORKS</div>
+                <h2 class="h2 reveal d2">Capital Works Christmas Party 2026</h2>
+                <p class="lead reveal d2">品牌專屬聖誕相框設計，配合主題道具，讓賓客即影即印、即時帶走派對回憶。</p>
+            </div>
+        </div>
+        <div class="contact-sheet reveal d3">
+            <div class="cs-frame">
+                <div class="zoomable" data-zoom-src="assets/cw_photo_1.jpg" data-zoom-cap="Capital Works Christmas Party 2026 — 聖誕雪人專屬雙格相框">
+                    <img src="assets/cw_photo_1.jpg" alt="Capital Works 實拍 1">
+                </div>
+                <div class="cs-foot"><span>EXP 01A · SNOWMAN FRAME</span><span>2-CUT PRINT</span></div>
+            </div>
+            <div class="cs-frame">
+                <div class="zoomable" data-zoom-src="assets/cw_photo_2.jpg" data-zoom-cap="Capital Works Christmas Party 2026 — 配合主題道具即影即印">
+                    <img src="assets/cw_photo_2.jpg" alt="Capital Works 實拍 2">
+                </div>
+                <div class="cs-foot"><span>EXP 02A · THEMED PROPS</span><span>2-CUT PRINT</span></div>
+            </div>
+            <div class="cs-frame">
+                <div class="zoomable" data-zoom-src="assets/cw_photo_3.jpg" data-zoom-cap="Capital Works Christmas Party 2026 — Merry Xmas 格紋限定版面">
+                    <img src="assets/cw_photo_3.jpg" alt="Capital Works 實拍 3">
+                </div>
+                <div class="cs-foot"><span>EXP 03A · MERRY XMAS</span><span>2-CUT PRINT</span></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ======================================================
+     SLIDE 09 · INTERACTIVE 4-STEP WORKFLOW
+     ====================================================== -->
+<section class="slide"
+    data-title="租賃流程 · 由確認到撤場一站式跟進"
+    data-hint-title="點選下方 01–04 任一步驟，查看雙方協作分工細節"
+    data-hint-sub="清晰列出 PoPic 團隊負責項目與主辦方僅需配合的事項">
+    <div class="wrap">
+        <div class="hud-bar">
+            <div class="hud-left">
+                <img src="assets/logo-dark.png" alt="PoPic">
+                <span class="hud-cam-code"><i class="rec-dot"></i>END-TO-END WORKFLOW</span>
+            </div>
+            <div class="hud-center">4-STEP RENTAL PROCESS</div>
+            <div class="hud-right">
+                <span class="hud-spec-pill">ONE-STOP</span>
+                <span class="hud-frame-num">FRAME 09A</span>
+            </div>
+        </div>
+        <div class="head-row">
+            <div>
+                <div class="kicker reveal d1">租賃流程</div>
+                <h2 class="h2 reveal d2">由確認到撤場，一站式跟進</h2>
+            </div>
+        </div>
+        <div class="wf-stepper reveal d3">
+            <!-- Connected 4-Stage Infographic Timeline Rail -->
+            <div class="wf-rail-infographic">
+                <div class="wf-rail-line"><div class="wf-rail-fill" id="wfRailFill"></div></div>
+                <span class="wf-rail-node current" id="wfNode0">01 · BRIEFING</span>
+                <span class="wf-rail-node" id="wfNode1">02 · BRAND DESIGN</span>
+                <span class="wf-rail-node" id="wfNode2">03 · MODULAR SETUP</span>
+                <span class="wf-rail-node" id="wfNode3">04 · LIVE SUPPORT</span>
+            </div>
+            <div class="wf-track-cards" id="wfCards">
+                <button type="button" class="wf-step-btn active" data-wf="0">
+                    <div>
+                        <div class="wf-step-head">
+                            <div class="sn">01</div>
+                            <span class="wf-step-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
+                        </div>
+                        <h3>需求確認</h3><p>確認活動日期、場地、賓客規模與輸出玩法（相片／閃卡）。</p>
+                    </div>
+                    <div class="st">STEP 01 · BRIEFING</div>
+                </button>
+                <button type="button" class="wf-step-btn" data-wf="1">
+                    <div>
+                        <div class="wf-step-head">
+                            <div class="sn">02</div>
+                            <span class="wf-step-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
+                        </div>
+                        <h3>品牌設計</h3><p>度身訂造操作界面與相框，經您確認後定稿。</p>
+                    </div>
+                    <div class="st">STEP 02 · DESIGN</div>
+                </button>
+                <button type="button" class="wf-step-btn" data-wf="2">
+                    <div>
+                        <div class="wf-step-head">
+                            <div class="sn">03</div>
+                            <span class="wf-step-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>
+                        </div>
+                        <h3>進場安裝</h3><p>散裝模組運送、現場組裝與校準，活動前完成測試。</p>
+                    </div>
+                    <div class="st">STEP 03 · SETUP</div>
+                </button>
+                <button type="button" class="wf-step-btn" data-wf="3">
+                    <div>
+                        <div class="wf-step-head">
+                            <div class="sn">04</div>
+                            <span class="wf-step-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
+                        </div>
+                        <h3>活動支援</h3><p>全程技術支援至活動結束，並配合場地時間撤場。</p>
+                    </div>
+                    <div class="st">STEP 04 · SUPPORT</div>
+                </button>
+            </div>
+            <div class="wf-detail-box">
+                <div>
+                    <div class="d-k">POPIC 團隊負責</div>
+                    <div class="d-v" id="wfPopic">根據活動場地與預計賓客規模，提供對應機台與相片／閃卡輸出配置建議，並鎖定檔期。</div>
+                </div>
+                <div>
+                    <div class="d-k">主辦方僅需配合</div>
+                    <div class="d-v" id="wfClient">提供活動日期、場地位置、預計人數及偏好的實體輸出玩法。</div>
+                </div>
+                <div style="font-family:var(--font-mono);font-size:15px;text-align:right;white-space:nowrap;">
+                    <div style="color:var(--red);font-size:12px;margin-bottom:4px;">DIRECT LINE</div>
+                    Moe · (852) 9535 4465
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ======================================================
+     SLIDE 10 (REDESIGNED) · FOCUSED CLOSING CTA
+     ====================================================== -->
+<section class="slide theme-red"
+    data-title="預約查詢 · 聯絡 PoPic 團隊"
+    data-hint-title="點擊右側「複製」或直接透過 WhatsApp / 電郵預約檔期"
+    data-hint-sub="直接對接 PoPic 品牌活動專員 Moe，即時查詢檔期與客製方案">
+    <div class="wrap">
+        <div class="hud-bar">
+            <div class="hud-left">
+                <img src="assets/logo-light.png" alt="PoPic">
+                <span class="hud-cam-code"><i class="rec-dot"></i>BOOKING DESK</span>
+            </div>
+            <div class="hud-center">RESERVE POPIC FOR YOUR NEXT EVENT</div>
+            <div class="hud-right">
+                <span class="hud-spec-pill">READY TO SHOOT</span>
+                <span class="hud-frame-num">FRAME 10A</span>
+            </div>
+        </div>
+        <div class="cta-focused">
+            <div>
+                <div class="kicker reveal d1">PoPic 品牌活動團隊</div>
+                <h2 class="h1 reveal d2">為您的下一場<br>品牌活動<br>預約 PoPic</h2>
+                <p class="lead reveal d3" style="font-size:30px;font-weight:700;margin-top:24px;">玩得開心，影得盡興。</p>
+            </div>
+            <div class="cta-card reveal d4">
+                <div class="cta-card-role">EVENT PARTNERSHIP & BOOKING</div>
+                <div class="cta-card-name">Moe</div>
+                <div class="cta-info-row">
+                    <span class="ci-k" style="display:inline-flex;align-items:center;gap:8px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#EF3B2D" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>EMAIL</span>
+                    <span class="ci-v">moe@popic.io</span>
+                    <button type="button" class="btn-mini-copy" data-copy="moe@popic.io">複製</button>
+                </div>
+                <div class="cta-info-row">
+                    <span class="ci-k" style="display:inline-flex;align-items:center;gap:8px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#EF3B2D" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>PHONE</span>
+                    <span class="ci-v">(852) 9535 4465</span>
+                    <button type="button" class="btn-mini-copy" data-copy="95354465">複製</button>
+                </div>
+                <div class="cta-main-btns">
+                    <a class="cta-btn wa" href="https://wa.me/85295354465?text=%E4%BD%A0%E5%A5%BD%20Moe%EF%BC%8C%E6%88%91%E5%80%91%E6%83%B3%E6%9F%A5%E8%A9%A2%20PoPic%20%E5%93%81%E7%89%8C%E6%B4%BB%E5%8B%95%E8%87%AA%E6%8B%8D%E6%A9%9F%E6%AA%94%E6%9C%9F%E8%88%87%E7%A7%9F%E8%B3%83%E6%96%B9%E6%A1%88%E3%80%82" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>WhatsApp 立即查詢檔期 →</a>
+                    <a class="cta-btn mail" href="mailto:moe@popic.io?subject=%E6%9F%A5%E8%A9%A2%20PoPic%20%E5%93%81%E7%89%8C%E6%B4%BB%E5%8B%95%E8%87%AA%E6%8B%8D%E6%A9%9F%E7%A7%9F%E8%B3%83%E6%96%B9%E6%A1%88"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>發送電郵預約</a>
+                </div>
+                <p class="cta-footnote">查詢時歡迎一併告知活動日期、場地及預計賓客規模，方便即時安排相片／閃卡客製方案。</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+</main>
+</div>
+
+<!-- Chrome Controls -->
+<div class="progress-top" id="progressTop"></div>
+<nav class="deck-controls" id="deckControls" aria-label="簡報導覽控制">
+    <button id="btnPrev" title="上一頁 (←)">←</button>
+    <span class="page-counter" id="pageCounter">01 / 10</span>
+    <button id="btnNext" title="下一頁 (→)">→</button>
+    <span class="sep"></span>
+    <button class="pill-btn hint-btn" id="btnShowHint" title="顯示本頁互動提示">互動提示</button>
+    <button class="pill-btn" id="btnGrid" title="總覽 (G)">總覽</button>
+    <button class="pill-btn" id="btnFullscreen" title="全螢幕 (F)">全螢幕</button>
+    <button class="pill-btn" id="btnPrint" title="列印 / 匯出 PDF">PDF</button>
+</nav>
+
+<!-- Grid Overview -->
+<div class="overview-overlay" id="overviewOverlay">
+    <div class="overview-head">
+        <h3>PoPic 品牌活動專屬自拍機租賃方案 · 頁面總覽</h3>
+        <button class="overview-close" id="btnOverviewClose">關閉 (ESC)</button>
+    </div>
+    <div class="overview-grid" id="overviewGrid"></div>
+</div>
+
+<!-- High-Res Lightbox -->
+<div class="lightbox-modal" id="lightboxModal" role="dialog" aria-modal="true" aria-label="放大圖片檢視">
+    <img id="lightboxImg" src="" alt="放大預覽">
+    <div class="lightbox-bar">
+        <span id="lightboxCap"></span>
+        <button type="button" class="lightbox-close" id="btnLightboxClose">關閉 (ESC)</button>
+    </div>
+</div>
+
+<script>
+const SAMPLE_PRINTS = [
+    { src: "assets/whk_photo_1.jpg", label: "W HONG KONG · 紅框", idx: "#01" },
+    { src: "assets/whk_photo_2.jpg", label: "W HONG KONG · 四格", idx: "#02" },
+    { src: "assets/cw_photo_1.jpg",  label: "CAPITAL WORKS · 聖誕", idx: "#03" }
+];
+
+const REAL_UI_SCREENS = [
+    { src: "assets/real_ui_01_home.jpg", title: "STEP 01 / 06 · 歡迎首頁（PoPic 實機介面）" },
+    { src: "assets/real_ui_02_theme.jpg", title: "STEP 02 / 06 · 選擇主題（經典 / 可愛 / 復古 / 節日）" },
+    { src: "assets/real_ui_03_frame.jpg", title: "STEP 03 / 06 · 選擇相框（左側即時預覽 · 多款限定版面）" },
+    { src: "assets/real_ui_04_shoot.jpg", title: "STEP 04 / 06 · 準備拍攝（請望向鏡頭 · 3 秒倒數）" },
+    { src: "assets/real_ui_05_filter.jpg", title: "STEP 05 / 06 · 選擇濾鏡（原圖 / 徠卡 / 復古 / 富士 / 黑白）" },
+    { src: "assets/real_ui_06_done.jpg", title: "STEP 06 / 06 · 打印成功（實體出相 ＋ 掃碼下載電子檔）" }
+];
+
+class PoPicDeck {
+    constructor() {
+        this.slides = Array.from(document.querySelectorAll('.slide'));
+        this.stage = document.getElementById('deckStage');
+        this.counter = document.getElementById('pageCounter');
+        this.progress = document.getElementById('progressTop');
+        this.controls = document.getElementById('deckControls');
+        this.overview = document.getElementById('overviewOverlay');
+        this.overviewGrid = document.getElementById('overviewGrid');
+        this.lightbox = document.getElementById('lightboxModal');
+        this.ixPopup = document.getElementById('ixPopup');
+        this.ixPopupTitle = document.getElementById('ixPopupTitle');
+        this.ixPopupSub = document.getElementById('ixPopupSub');
+        this.popupTimer = null;
+        this.popupAutoHide = null;
+        this.isEmbed = new URLSearchParams(window.location.search).get('preview') === '1';
+        this.currentSlide = 0;
+        this.wheelLock = false;
+        this.idleTimer = null;
+
+        if (this.isEmbed) document.body.classList.add('embed-preview');
+        this.setupStageScale();
+        this.buildOverview();
+        this.setupNav();
+        this.setupIdleFade();
+        this.initInteractiveModules();
+
+        const m = window.location.hash.match(/^#slide-(\d+)$/);
+        this.showSlide(m ? parseInt(m[1], 10) - 1 : 0);
+    }
+
+    setupStageScale() {
+        const scale = () => {
+            const f = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+            const x = (window.innerWidth - 1920 * f) / 2;
+            const y = (window.innerHeight - 1080 * f) / 2;
+            this.stage.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
+        };
+        scale();
+        window.addEventListener('resize', scale);
+    }
+
+    showPopupForSlide(slide, immediate = false) {
+        if (this.isEmbed) return;
+        clearTimeout(this.popupTimer);
+        clearTimeout(this.popupAutoHide);
+        const title = slide.dataset.hintTitle;
+        const sub = slide.dataset.hintSub || '';
+        if (!title) {
+            this.hidePopup();
+            return;
+        }
+        this.ixPopup.classList.remove('show');
+        this.popupTimer = setTimeout(() => {
+            this.ixPopupTitle.textContent = title;
+            this.ixPopupSub.textContent = sub;
+            this.ixPopup.classList.add('show');
+            this.popupAutoHide = setTimeout(() => this.hidePopup(), 7200);
+        }, immediate ? 20 : 280);
+    }
+
+    hidePopup() {
+        clearTimeout(this.popupTimer);
+        clearTimeout(this.popupAutoHide);
+        this.ixPopup.classList.remove('show');
+    }
+
+    buildOverview() {
+        this.overviewGrid.innerHTML = '';
+        this.slides.forEach((s, i) => {
+            const item = document.createElement('div');
+            item.className = 'overview-item';
+            item.innerHTML = `<div class="ov-num">FRAME ${String(i+1).padStart(2,'0')}A</div><div class="ov-title">${s.dataset.title || ''}</div>`;
+            item.addEventListener('click', () => { this.toggleOverview(false); this.showSlide(i); });
+            this.overviewGrid.appendChild(item);
+        });
+    }
+
+    toggleOverview(force) {
+        const open = typeof force === 'boolean' ? force : !this.overview.classList.contains('open');
+        this.overview.classList.toggle('open', open);
+        if (open) {
+            this.hidePopup();
+            Array.from(this.overviewGrid.children).forEach((el, idx) => el.classList.toggle('current', idx === this.currentSlide));
+        }
+    }
+
+    setupNav() {
+        document.getElementById('btnPrev').addEventListener('click', () => this.showSlide(this.currentSlide - 1));
+        document.getElementById('btnNext').addEventListener('click', () => this.showSlide(this.currentSlide + 1));
+        document.getElementById('btnShowHint').addEventListener('click', () => this.showPopupForSlide(this.slides[this.currentSlide], true));
+        document.getElementById('btnCloseIxPopup').addEventListener('click', () => this.hidePopup());
+        document.getElementById('btnGrid').addEventListener('click', () => this.toggleOverview());
+        document.getElementById('btnOverviewClose').addEventListener('click', () => this.toggleOverview(false));
+        document.getElementById('btnFullscreen').addEventListener('click', () => {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+            else document.exitFullscreen?.();
+        });
+        document.getElementById('btnPrint').addEventListener('click', () => window.print());
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') { this.toggleOverview(false); this.closeLightbox(); this.hidePopup(); return; }
+            if (this.lightbox.classList.contains('open')) return;
+            if (e.key === 'g' || e.key === 'G') { this.toggleOverview(); return; }
+            if (this.overview.classList.contains('open')) return;
+            if (['ArrowRight', 'PageDown'].includes(e.key)) { e.preventDefault(); this.showSlide(this.currentSlide + 1); }
+            else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); this.showSlide(this.currentSlide - 1); }
+            else if (e.key === 'Home') this.showSlide(0);
+            else if (e.key === 'End') this.showSlide(this.slides.length - 1);
+            else if (e.key === 'f' || e.key === 'F') {
+                if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+                else document.exitFullscreen?.();
+            }
+        });
+
+        window.addEventListener('wheel', (e) => {
+            if (this.overview.classList.contains('open') || this.lightbox.classList.contains('open') || this.wheelLock) return;
+            if (Math.abs(e.deltaY) < 30 && Math.abs(e.deltaX) < 30) return;
+            this.wheelLock = true;
+            const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+            if (d > 0) this.showSlide(this.currentSlide + 1);
+            else this.showSlide(this.currentSlide - 1);
+            setTimeout(() => { this.wheelLock = false; }, 440);
+        }, { passive: true });
+
+        let sx = 0;
+        window.addEventListener('touchstart', (e) => { sx = e.changedTouches[0].screenX; }, { passive: true });
+        window.addEventListener('touchend', (e) => {
+            if (this.overview.classList.contains('open') || this.lightbox.classList.contains('open')) return;
+            const dx = e.changedTouches[0].screenX - sx;
+            if (Math.abs(dx) > 55) { if (dx < 0) this.showSlide(this.currentSlide + 1); else this.showSlide(this.currentSlide - 1); }
+        }, { passive: true });
+    }
+
+    setupIdleFade() {
+        const wake = () => {
+            this.controls.classList.remove('idle');
+            clearTimeout(this.idleTimer);
+            this.idleTimer = setTimeout(() => this.controls.classList.add('idle'), 3200);
+        };
+        window.addEventListener('mousemove', wake, { passive: true });
+        wake();
+    }
+
+    showSlide(index) {
+        this.currentSlide = Math.max(0, Math.min(index, this.slides.length - 1));
+        this.slides.forEach((s, i) => {
+            const on = i === this.currentSlide;
+            s.classList.toggle('active', on);
+            s.classList.toggle('visible', on);
+        });
+        this.counter.textContent = `${String(this.currentSlide + 1).padStart(2,'0')} / ${String(this.slides.length).padStart(2,'0')}`;
+        this.progress.style.width = `${((this.currentSlide + 1) / this.slides.length) * 100}%`;
+        history.replaceState(null, '', `#slide-${this.currentSlide + 1}`);
+        this.showPopupForSlide(this.slides[this.currentSlide]);
+    }
+
+    openLightbox(src, cap) {
+        this.hidePopup();
+        document.getElementById('lightboxImg').src = src;
+        document.getElementById('lightboxCap').textContent = cap || '';
+        this.lightbox.classList.add('open');
+    }
+    closeLightbox() { this.lightbox.classList.remove('open'); }
+
+    initInteractiveModules() {
+        const dismiss = () => this.hidePopup();
+
+        // 1. SLIDE 01: Interactive Shutter
+        let shotCount = 0;
+        const flash = document.getElementById('coverFlash');
+        const ejected = document.getElementById('ejectedPrint');
+        const ejectedImg = document.getElementById('ejectedImg');
+        const ejectedLabel = document.getElementById('ejectedLabel');
+        const ejectedIdx = document.getElementById('ejectedIdx');
+        const shutterStatus = document.getElementById('shutterStatus');
+        const coverVf = document.getElementById('coverVf');
+        const afReticle = document.getElementById('afReticle');
+
+        coverVf.addEventListener('mousemove', (e) => {
+            const r = coverVf.getBoundingClientRect();
+            const dx = ((e.clientX - r.left) / r.width - 0.5) * 34;
+            const dy = ((e.clientY - r.top) / r.height - 0.5) * 28;
+            afReticle.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        });
+        document.getElementById('btnShutter').addEventListener('click', () => {
+            dismiss();
+            const sample = SAMPLE_PRINTS[shotCount % SAMPLE_PRINTS.length];
+            shotCount++;
+            flash.classList.remove('bang');
+            void flash.offsetWidth;
+            flash.classList.add('bang');
+            ejected.classList.remove('out');
+            setTimeout(() => {
+                ejectedImg.src = sample.src;
+                ejectedLabel.textContent = sample.label;
+                ejectedIdx.textContent = sample.idx;
+                ejected.classList.add('out');
+                shutterStatus.textContent = `已即時列印第 ${shotCount} 張成片（點擊成片可放大，再按可換下一張）`;
+            }, 140);
+        });
+        ejected.addEventListener('click', () => this.openLightbox(ejectedImg.src, `${ejectedLabel.textContent} · 現場實拍成片`));
+
+        // 2. SLIDE 02: Why PoPic
+        const whyData = {
+            advantage: [
+                { p: "DUAL OUTPUT", t: "同時印閃卡及印相", d: "單部主機同時輸出相片與專屬閃卡，賓客帶走留念、品牌自然留低。", k: "FOCUS 01 · DUAL OUTPUT", f: "一部主機同時滿足「派對即影即印打卡」與「VIP 閃卡收藏／優惠換領」，大幅提升現場停留時間與品牌留存率。" },
+                { p: "OFFLINE READY", t: "支援離線穩定拍攝", d: "無需依賴場地 Wi-Fi，拍攝與列印照常穩定運作，無懼人流高峰。", k: "FOCUS 02 · ZERO-WIFI RELIABILITY", f: "獨立本機運作架構，即使商場週末人流高峰或戶外無網場地，依然流暢完成拍攝與即時出相。" },
+                { p: "MODULAR SETUP", t: "靈活進撤場與散裝安裝", d: "散裝模組輕鬆進駐商場、酒店及各類場地，無懼窄門或標準升降機。", k: "FOCUS 03 · MODULAR LOGISTICS", f: "告別傳統大型機台運輸限制，專業團隊散裝進場快速組裝校準，亦可配合商場閉館或深夜撤場。" },
+                { p: "FULL BRANDING", t: "界面及相框度身訂造", d: "由操作螢幕到實體相框，全方位呈現品牌視覺識別與活動主題。", k: "FOCUS 04 · BESPOKE BRANDING", f: "從觸控操作螢幕的主色與動畫，到實體相紙與雙面閃卡設計，讓品牌形象貫穿每個互動瞬間。" }
+            ],
+            pain: [
+                { p: "痛點 01 · 單調紀念品", t: "解決：相紙＋閃卡雙輸出", d: "傳統紙質贈品易被丟棄 → 升級為多格防水相紙與值得收藏的雙面專屬閃卡。", k: "PAIN POINT 01 · RETENTION", f: "相片帶來即時分享樂趣，硬挺閃卡可加印頭像與優惠條碼，大幅提升活動紀念與二次轉化價值。" },
+                { p: "痛點 02 · 現場斷網死機", t: "解決：100% 離線不中斷", d: "大型活動 Wi-Fi 常擠塞斷線 → PoPic 全程離線穩定拍攝與列印，零排隊卡頓。", k: "PAIN POINT 02 · STABILITY", f: "場地網絡不穩不再是活動風險，人流最高峰時依然維持穩定高速熱昇華輸出。" },
+                { p: "痛點 03 · 機台難入會場", t: "解決：散裝過窄門與電梯", d: "酒店與商場常有門寬與貨梯限制 → 散裝模組輕鬆通行，深夜閉館高效撤場。", k: "PAIN POINT 03 · VENUE ACCESS", f: "大幅減低活動公關與場務溝通成本，標準載客升降機與樓梯皆可順利安排進場。" },
+                { p: "痛點 04 · 缺乏品牌感", t: "解決：螢幕到成品全訂製", d: "公版自拍機難以融入高級佈置 → 全方位訂製操作 UI、主題相框與焦點機身。", k: "PAIN POINT 04 · BRAND FIT", f: "如同 W Hong Kong 與 MTR Capital Works 實績，自拍機本身就是高質感品牌打卡裝置。" }
+            ]
+        };
+        let whyMode = 'advantage', whyIdx = 0;
+        const renderWhy = () => {
+            const list = whyData[whyMode];
+            list.forEach((item, i) => {
+                document.getElementById(`wp${i}`).textContent = item.p;
+                document.getElementById(`wt${i}`).textContent = item.t;
+                document.getElementById(`wd${i}`).textContent = item.d;
+            });
+            document.getElementById('whyDetailKey').textContent = list[whyIdx].k;
+            document.getElementById('whyDetailText').textContent = list[whyIdx].f;
+            document.querySelectorAll('#whyGrid .why-col').forEach((c, i) => c.classList.toggle('active', i === whyIdx));
+        };
+        document.querySelectorAll('[data-why-mode]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                dismiss();
+                whyMode = btn.dataset.whyMode;
+                document.querySelectorAll('[data-why-mode]').forEach(b => b.classList.toggle('active', b === btn));
+                renderWhy();
+            });
+        });
+        document.querySelectorAll('#whyGrid .why-col').forEach(col => {
+            col.addEventListener('click', () => { dismiss(); whyIdx = parseInt(col.dataset.whyIdx, 10); renderWhy(); });
+        });
+
+        // 3. SLIDE 03: Dual Output Focus
+        const dualStage = document.getElementById('dualStage');
+        const setDual = (mode) => {
+            dismiss();
+            dualStage.classList.remove('focus-a', 'focus-b');
+            if (mode !== 'both') dualStage.classList.add(mode);
+            document.querySelectorAll('[data-dual]').forEach(b => b.classList.toggle('active', b.dataset.dual === mode));
+        };
+        document.querySelectorAll('[data-dual]').forEach(b => b.addEventListener('click', () => setDual(b.dataset.dual)));
+        document.querySelectorAll('[data-dual-click]').forEach(p => {
+            p.addEventListener('click', () => {
+                const target = p.dataset.dualClick;
+                setDual(dualStage.classList.contains(target) ? 'both' : target);
+            });
+        });
+
+        // 4. SLIDE 04: Live Frame Switcher + 3D Flip Flash Cards
+        const mainFrameImg = document.getElementById('mainFrameImg');
+        const activeFrameTag = document.getElementById('activeFrameTag');
+        const frameStageCard = document.getElementById('frameStageCard');
+        document.querySelectorAll('#frameThumbs .thumb-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                dismiss();
+                mainFrameImg.src = btn.dataset.src;
+                activeFrameTag.textContent = btn.dataset.label;
+                document.querySelectorAll('#frameThumbs .thumb-btn').forEach(b => b.classList.toggle('active', b === btn));
+            });
+        });
+        document.getElementById('btnToggleSample').addEventListener('click', () => { dismiss(); frameStageCard.classList.toggle('show-sample'); });
+
+        const flipMeta = {
+            flashCard1: { front: "目前：正面音樂閃卡人像框 · 翻看背面", back: "目前：背面黑膠設計 · 翻看正面" },
+            flashCard2: { front: "目前：正面節慶閃卡人像框 · 翻看背面", back: "目前：背面品牌圖騰 · 翻看正面" }
+        };
+        const toggleFlip = (id) => {
+            dismiss();
+            const card = document.getElementById(id);
+            const isBack = card.classList.toggle('flipped');
+            card.style.transform = isBack ? 'rotateY(180deg)' : 'rotateY(0deg)';
+            document.getElementById(`${id}Lbl`).textContent = isBack ? flipMeta[id].back : flipMeta[id].front;
+        };
+        document.querySelectorAll('[data-flip-target]').forEach(scene => {
+            scene.addEventListener('click', () => toggleFlip(scene.dataset.flipTarget));
+            scene.addEventListener('mousemove', (e) => {
+                const r = scene.getBoundingClientRect();
+                const rx = ((e.clientY - r.top) / r.height - 0.5) * -14;
+                const ry = ((e.clientX - r.left) / r.width - 0.5) * 14;
+                const card = document.getElementById(scene.dataset.flipTarget);
+                const base = card.classList.contains('flipped') ? 180 : 0;
+                card.style.transform = `rotateY(${base + ry}deg) rotateX(${rx}deg)`;
+            });
+            scene.addEventListener('mouseleave', () => {
+                const card = document.getElementById(scene.dataset.flipTarget);
+                card.style.transform = card.classList.contains('flipped') ? 'rotateY(180deg)' : 'rotateY(0deg)';
+            });
+        });
+        document.querySelectorAll('[data-flip-btn]').forEach(btn => btn.addEventListener('click', () => toggleFlip(btn.dataset.flipBtn)));
+
+        // 5. SLIDE 05: Clean Wi-Fi Toggle (synced with Architecture SVG) & 3 Modular Items
+        let wifiOffline = true;
+        const btnWifi = document.getElementById('btnWifiSim');
+        const wifiBadge = document.getElementById('s5WifiBadge');
+        const wifiNote = document.getElementById('s5WifiNote');
+        const svgWifiBox = document.getElementById('svgWifiBox');
+        const svgWifiTxt1 = document.getElementById('svgWifiTxt1');
+        const svgWifiTxt2 = document.getElementById('svgWifiTxt2');
+        const svgBarrierSym = document.getElementById('svgBarrierSym');
+        btnWifi.addEventListener('click', () => {
+            dismiss();
+            wifiOffline = !wifiOffline;
+            if (wifiOffline) {
+                wifiBadge.textContent = "● 場地 Wi-Fi：已模擬中斷";
+                wifiBadge.className = "s5-wifi-badge is-down";
+                btnWifi.textContent = "切換：正常連線";
+                btnWifi.classList.remove('is-online');
+                wifiNote.textContent = "實測結果：外部網絡完全中斷時，PoPic 三大核心輸出模組仍全線獨立運行，活動流程絕不卡頓。";
+                svgWifiBox.setAttribute('fill', '#2A1617');
+                svgWifiBox.setAttribute('stroke', '#EF3B2D');
+                svgWifiTxt1.setAttribute('fill', '#FF8A80');
+                svgWifiTxt2.setAttribute('fill', '#FF8A80');
+                svgWifiTxt2.textContent = '✕ 訊號中斷';
+                svgBarrierSym.textContent = '✕';
+            } else {
+                wifiBadge.textContent = "● 場地 Wi-Fi：正常連線中";
+                wifiBadge.className = "s5-wifi-badge is-up";
+                btnWifi.textContent = "模擬：Wi-Fi 斷線";
+                btnWifi.classList.add('is-online');
+                wifiNote.textContent = "目前場地網絡正常；點擊按鈕即可模擬商場高峰期斷網時的離線穩定運作。";
+                svgWifiBox.setAttribute('fill', '#132319');
+                svgWifiBox.setAttribute('stroke', '#4ADE80');
+                svgWifiTxt1.setAttribute('fill', '#4ADE80');
+                svgWifiTxt2.setAttribute('fill', '#4ADE80');
+                svgWifiTxt2.textContent = '● 正常連線';
+                svgBarrierSym.textContent = '✓';
+            }
+        });
+        document.querySelectorAll('#s5ModList .s5-mod-item').forEach(item => {
+            item.addEventListener('click', () => {
+                dismiss();
+                document.querySelectorAll('#s5ModList .s5-mod-item').forEach(el => el.classList.toggle('active', el === item));
+            });
+        });
+
+        // 6. SLIDE 06: Real Factory PoPic UI Screen Stepper
+        let uiIdx = 0;
+        const uiImg = document.getElementById('realUiImg');
+        const uiTitle = document.getElementById('uiStepTitle');
+        const setUiStep = (idx) => {
+            dismiss();
+            uiIdx = (idx + REAL_UI_SCREENS.length) % REAL_UI_SCREENS.length;
+            uiImg.src = REAL_UI_SCREENS[uiIdx].src;
+            uiTitle.textContent = REAL_UI_SCREENS[uiIdx].title;
+            document.querySelectorAll('#uiStepBar .ui-step-btn').forEach((b, i) => b.classList.toggle('active', i === uiIdx));
+        };
+        document.getElementById('realKioskScreen').addEventListener('click', () => setUiStep(uiIdx + 1));
+        document.querySelectorAll('#uiStepBar .ui-step-btn').forEach(b => {
+            b.addEventListener('click', () => setUiStep(parseInt(b.dataset.ui, 10)));
+        });
+
+        // 7 & 8. Lightbox
+        document.querySelectorAll('.zoomable').forEach(el => {
+            el.addEventListener('click', () => this.openLightbox(el.dataset.zoomSrc, el.dataset.zoomCap));
+        });
+        document.getElementById('btnLightboxClose').addEventListener('click', () => this.closeLightbox());
+        this.lightbox.addEventListener('click', (e) => { if (e.target === this.lightbox) this.closeLightbox(); });
+
+        // 9. SLIDE 09: 4-Step Workflow
+        const wfDetails = [
+            { p: "根據活動場地與預計賓客規模，提供對應機台與相片／閃卡輸出配置建議，並鎖定檔期。", c: "提供活動日期、場地位置、預計人數及偏好的實體輸出玩法。" },
+            { p: "按品牌主色系、字體與活動主題度身訂造觸控操作界面、相框及雙面閃卡設計。", c: "提供品牌 Logo 與主視覺素材，審閱初稿並確認定稿。" },
+            { p: "散裝模組運送至場地，現場快速組裝、校準鏡頭燈光與列印色彩，並於活動前完成實測。", c: "協助對接場地進場時段與基本電源位置。" },
+            { p: "活動全程提供技術支援，確保拍攝與出相穩定順暢，結束後配合場地時間高效撤場。", c: "專注招待賓客與活動流程，把現場裝置交給 PoPic 團隊。" }
+        ];
+        document.querySelectorAll('#wfCards .wf-step-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                dismiss();
+                const i = parseInt(btn.dataset.wf, 10);
+                document.querySelectorAll('#wfCards .wf-step-btn').forEach((b, idx) => b.classList.toggle('active', idx === i));
+                document.getElementById('wfPopic').textContent = wfDetails[i].p;
+                document.getElementById('wfClient').textContent = wfDetails[i].c;
+                const fill = document.getElementById('wfRailFill');
+                if (fill) fill.style.width = `${(i / 3) * 100}%`;
+                [0, 1, 2, 3].forEach(idx => {
+                    const nd = document.getElementById(`wfNode${idx}`);
+                    if (!nd) return;
+                    nd.classList.toggle('current', idx === i);
+                    nd.classList.toggle('done', idx < i);
+                });
+            });
+        });
+
+        // 10. SLIDE 10: Quick Copy Buttons
+        document.querySelectorAll('.btn-mini-copy').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                dismiss();
+                try {
+                    await navigator.clipboard.writeText(btn.dataset.copy);
+                    const old = btn.textContent;
+                    btn.textContent = "已複製 ✓";
+                    setTimeout(() => { btn.textContent = old; }, 1600);
+                } catch {}
+            });
+        });
+    }
+}
+window.addEventListener('DOMContentLoaded', () => new PoPicDeck());
+</script>
+</body>
+</html>
